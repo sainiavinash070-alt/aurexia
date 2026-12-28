@@ -53,7 +53,7 @@ function Receipt({ order, stake }: { order?: Order; stake?: Stake }) {
 }
 
 export function PracticeForm({ kind, holdingId }: { kind: 'Buy' | 'Sell' | 'Stake'; holdingId?: string }) {
-  const { session } = useAuth();
+  const { session, needsMfa } = useAuth();
   const { data, error } = usePractice();
   const { price } = useGoldPrice();
   const [value, setValue] = useState('');
@@ -72,6 +72,7 @@ export function PracticeForm({ kind, holdingId }: { kind: 'Buy' | 'Sell' | 'Stak
       <p><Link className="btn" to="/login">Log in to practise</Link></p>
     </>
   );
+  if (needsMfa) return <>{notice}<p>Enter the code from your authenticator app to finish signing in.</p><p><Link className="btn" to="/login">Enter code</Link></p></>;
   if (error) return <>{notice}<p className="error">{error}</p></>;
   if (!data) return <p className="muted">Loading…</p>;
   if (done) return <><Receipt {...done} /><button className="btn ghost small" onClick={() => { setDone(undefined); setValue(''); setRequest(crypto.randomUUID()); }}>New practice order</button></>;

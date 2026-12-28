@@ -17,7 +17,7 @@ export default function AdminShell() {
   return (
     <div className="admin-app">
       <header className="nav"><div className="wrap nav-in">
-        <span className="logo"><span>A</span>AUREXIA ADMIN</span>
+        <span className="logo"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />AUREXIA ADMIN</span>
         <div className="row"><Link to="/">View website</Link>{session && <button className="btn ghost small" onClick={() => void supabase!.auth.signOut()}>Sign out</button>}</div>
       </div></header>
       <main>{loading ? <p className="wrap body">Loading…</p> : !session || needsMfa ? <><AdminLogin /><div className="wrap body"><AdminStatus email={session?.user.email} /></div></> : <Admin />}</main>

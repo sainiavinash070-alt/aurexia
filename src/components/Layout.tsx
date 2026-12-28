@@ -30,7 +30,7 @@ export default function Layout() {
       {announcement && <div className="notice announce">{announcement}</div>}
       <nav className="nav">
         <div className="wrap nav-in">
-          <Link to="/" className="logo"><span>A</span>AUREXIA</Link>
+          <Link to="/" className="logo"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />AUREXIA</Link>
           <button className="burger" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}>{open ? '✕' : '☰'}</button>
           <div className={`links ${open ? 'open' : ''}`}>
             {main.map(([to, l]) => <NavLink key={to} to={to}>{l}</NavLink>)}
@@ -47,7 +47,7 @@ export default function Layout() {
       <main><Outlet /></main>
       <footer>
         <div className="wrap foot">
-          <div><p className="logo"><span>A</span>AUREXIA</p><p>The Future of Digital Gold &amp; Wealth.</p></div>
+          <div><p className="logo"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />AUREXIA</p><p>The Future of Digital Gold &amp; Wealth.</p></div>
           {groups.map(([h, ls]) => <div key={h}><h4>{h}</h4>{ls.map(([to, l]) => <Link key={to} to={to}>{l}</Link>)}</div>)}
         </div>
         <p className="wrap muted fine">Images are for illustration only. © AUREXIA.</p>

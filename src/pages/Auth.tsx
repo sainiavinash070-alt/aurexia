@@ -21,7 +21,7 @@ function AuthForm({ title, submit, onSubmit, children, footer }: { title: string
   return (
     <Page title={title} eyebrow="Account">
       <form className="card form auth-card" onSubmit={handle}>
-        <div className="medallion" aria-hidden="true"><span>A</span></div>
+        <img className="medallion" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />
         {!supabase && <div className="draft">Accounts are not available right now.</div>}
         <fieldset disabled={!supabase || busy}>{children}<button className="btn" type="submit">{busy ? 'Please wait…' : submit}</button></fieldset>
         {msg.error && <p className="error" role="alert">{msg.error}</p>}

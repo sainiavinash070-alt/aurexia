@@ -11,7 +11,7 @@ img{max-width:100%;border-radius:14px;display:block}
 .nav{position:sticky;top:0;z-index:20;background:#08070ae8;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .nav-in{display:flex;align-items:center;justify-content:space-between;min-height:68px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font:600 1.45rem 'Cormorant Garamond',serif;letter-spacing:.18em;color:var(--champ)}
-.logo span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#f7e3a1,#a67c1f);color:#14100a;letter-spacing:0}
+.logo img{width:36px;height:36px}
 .links{display:flex;gap:22px;align-items:center;font-size:.9rem}.links a.active:not(.btn){color:var(--gold)}
 .burger{display:none;background:none;border:1px solid var(--line);color:var(--champ);border-radius:8px;font-size:1.2rem;width:44px;height:40px}
 .mobile-only{display:none}
@@ -85,7 +85,7 @@ select{width:auto;max-width:100%}label select{width:100%}
 .burst i{position:absolute;left:45px;top:45px;width:6px;height:6px;border-radius:50%;background:#f1ddb0;opacity:0;animation:spark .9s .45s ease-out both}
 .modal.success{width:min(420px,94vw);text-align:center}.welcome{position:fixed;inset:0;z-index:60;display:grid;place-content:center;background:#08070ae6;pointer-events:none;animation:fadeaway 2.6s ease both}
 .auth-card{animation:rise .6s ease both}.auth-card fieldset>*{animation:rise .5s ease both}.auth-card fieldset>:nth-child(2){animation-delay:.1s}.auth-card fieldset>:nth-child(3){animation-delay:.2s}.auth-card fieldset>:nth-child(4){animation-delay:.3s}.auth-card fieldset>:nth-child(n+5){animation-delay:.4s}
-.medallion{width:76px;height:76px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#8a6a1f,#f6e3a1 45%,#b48b2c 70%,#f1ddb0);box-shadow:0 0 34px #d4af3766;animation:flip 4s ease-in-out infinite}.medallion span{font:600 2.3rem 'Cormorant Garamond',serif;color:#1a1408}
+.medallion{display:block;width:84px;height:84px;margin:0 auto 14px;filter:drop-shadow(0 0 18px #d4af3788);animation:flip 4s ease-in-out infinite}
 .sql{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:.8rem}
 .modal:has(.receipt) .market{display:none}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}@keyframes draw214{from{stroke-dashoffset:214}to{stroke-dashoffset:0}}@keyframes draw50{from{stroke-dashoffset:50}to{stroke-dashoffset:0}}
