@@ -33,6 +33,16 @@ def handle(route):
         o = {'id': 'lot00001-x', 'side': 'buy', 'grams': 2.5, 'left': 2.5, 'unit_price': 400, 'fee': 0, 'tax': 0, 'total': 1000, 'created_at': '2026-01-05T10:00:00Z'}; state['orders'] = [o]; return send(o)
     if '/rpc/practice_stake' in url:
         k = {'id': 'stake001-x', 'lot_id': 'lot00001-x', 'plan_name': 'Practice 7 days', 'grams': 2.5, 'lock_days': 7, 'reward_rate': None, 'created_at': '2026-01-06T10:00:00Z', 'unlocks_at': '2099-01-13T10:00:00Z', 'released_at': None, 'reward_grams': None}; state['stakes'] = [k]; return send(k)
+    if '/rpc/admin_practice_record' in url: state['record'] = req.post_data_json; return send('r1')
+    if '/rpc/practice_notifications' in url: return send([{'id': 'n1', 'title': 'Hello from admin', 'body': 'Practice message', 'created_at': '2026-01-05T10:00:00Z'}])
+    if '/rpc/practice_release' in url: state['released'] = True; return send({})
+    if '/rpc/practice_admin_overview' in url:
+        if not state.get('overview'): return send({'message': 'Could not find the function public.practice_admin_overview in the schema cache'}, 404)
+        t = '2026-01-05T10:00:00Z'
+        return send({'price': {'price': 400, 'price_at': t}, 'totals': {'users': 1, 'balance': 9000, 'buys': 2, 'buy_aed': 1000, 'sells': 0, 'sell_aed': 0, 'fees': 0, 'grams': 2.5, 'stakes': 1, 'staked_grams': 2.5},
+          'users': [{'user_id': 'u2', 'full_name': 'Asha Practice', 'balance_aed': 9000, 'grams': 2.5, 'orders': 2, 'stakes': 1, 'created_at': t}],
+          'records': [], 'notes': [], 'rewards': 0, 'orders': [{'id': 'o', 'checked': False, 'can_undo': True, 'user_id': 'u2', 'full_name': 'Asha Practice', 'side': 'buy', 'grams': 2.5, 'unit_price': 400, 'total': 1000, 'created_at': t}],
+          'stakes': [{'id': 'k', 'user_id': 'u2', 'full_name': '', 'plan_name': 'Practice 7 days', 'grams': 2.5, 'created_at': t, 'unlocks_at': t, 'released_at': None, 'reward_grams': None}]})
     if '/rpc/practice_admin' in url: return send({'settings': {'enabled': True, 'start_balance_aed': 10000, 'max_order_aed': None}, 'plans': practice()['plans']})
     if '/rpc/fee_quote' in url and state.get('fees'): return send({'unit_price': 404, 'spread_pct': 1, 'value': 970, 'fee': 28, 'tax': 2, 'tax_pct': 5, 'total': 1000, 'grams': 2.4})
     if '/rpc/fee_quote' in url: return send(None)
@@ -54,7 +64,7 @@ with sync_playwright() as p:
     go('register'); fill(full_name='Stub User', email='t@example.test', password='correct-password'); pg.check('input[type=checkbox]'); pg.click('button[type=submit]'); ok('sign-up asks for email verification', 'Check your email')
     go('forgot-password'); fill(email='t@example.test'); pg.click('button[type=submit]'); ok('password reset request', 'a reset link has been sent')
     go('login'); fill(email='t@example.test', password='wrong-password'); pg.click('button[type=submit]'); ok('wrong password is refused', 'Invalid login credentials')
-    fill(password='correct-password'); pg.click('button[type=submit]'); ok('login opens dashboard', 'Welcome, Stub User'); ok('practice account is shown', '10,000.00 virtual')
+    fill(password='correct-password'); pg.click('button[type=submit]'); ok('login opens dashboard', 'Welcome, Stub User'); ok('admin message reaches dashboard', 'Hello from admin'); ok('practice account is shown', '10,000.00 virtual')
     for name, confirm in [('Deposit', 'Confirm deposit'), ('Withdraw', 'Confirm withdraw')]:
         pg.get_by_role('button', name=name, exact=True).click(); d = pg.locator('dialog[open]'); d.wait_for()
         assert d.get_by_role('button', name=confirm).is_disabled(); d.get_by_role('button', name='Close').click()
@@ -72,6 +82,9 @@ with sync_playwright() as p:
     go('tokenization'); pg.get_by_role('button', name='Next step').click(); ok('walkthrough steps', 'Practice step 2 of 6')
     for _ in range(4): pg.get_by_role('button', name='Next step').click()
     pg.get_by_role('button', name='Finish walkthrough').click(); ok('tokenization success popup', 'Practice tokenization complete'); pg.wait_for_timeout(1400); pg.screenshot(path='/tmp/shots/pop.png'); pg.locator('dialog[open]').get_by_role('button', name='Done').click()
+    go('wallet'); ok('wallet lists practice gold', 'sell, stake or unlock'); assert pg.locator('main').get_by_role('button', name='Practice Buy').count() == 1
+    state['stakes'][0]['unlocks_at'] = '2020-01-01T00:00:00Z'; pg.reload(); pg.get_by_role('button', name='Unlock practice gold').click(); pg.wait_for_timeout(500); assert state.get('released'); print('PASS wallet releases an unlocked stake', flush=True)
+    state['stakes'] = []; pg.reload(); pg.locator('.item').get_by_role('button', name='Practice Sell').wait_for(); pg.locator('.item').get_by_role('button', name='Practice Stake').wait_for(); print('PASS wallet offers sell and stake per purchase', flush=True)
     go('wallet'); assert pg.locator('main button', has_text='Deposit').count() == 0 and pg.locator('main button', has_text='Withdraw').count() == 0; go('dashboard'); pg.get_by_text('Practice account').first.wait_for()
     state['fees'] = True; pg.get_by_role('button', name='Practice Buy').click(); d = pg.locator('dialog[open]'); d.get_by_label('Amount (virtual AED)').fill('1000'); d.get_by_text('Gold you would get').wait_for(); assert 'Tax (5%)' in d.inner_text(); d.get_by_role('button', name='Close').click(); print('PASS popup shows fee breakdown', flush=True); state['fees'] = False
     go('master-admin'); ok('customer is refused admin', 'Access denied'); ok('admin says which role is missing', 'has no staff role'); ok('admin offers authenticator setup', 'Set up authenticator app'); pg.screenshot(path='/tmp/shots/adm.png', full_page=True); assert pg.locator('footer').count() == 0 and pg.locator('.links').count() == 0; print('PASS admin has no public menu')
@@ -79,9 +92,24 @@ with sync_playwright() as p:
     state['roles'] = ['customer_support']; pg.reload(); ok('staff without second factor is stopped', 'requires two-step verification')
     state['factor'] = True; pg.evaluate('localStorage.clear()'); go('login'); fill(email='t@example.test', password='correct-password'); pg.click('button[type=submit]'); ok('enrolled user must enter code', '6-digit code from your authenticator')
     fill(code='123456'); pg.click('button[type=submit]'); ok('code accepted', 'Welcome, Stub User')
-    go('master-admin'); ok('staff sees admin', 'Registered accounts')
-    assert pg.get_by_role('button', name='Support Tickets').count() == 1 and pg.get_by_role('button', name='Audit Logs').count() == 0; print('PASS menu limited by role')
-    state['roles'] = ['super_admin']; pg.reload(); pg.get_by_role('button', name='Staking Plans').click(); ok('super admin gets the plan editor', 'Reward percentage'); pg.get_by_role('button', name='Fees & Deductions').click(); ok('super admin gets the fee editor', 'Nothing is set until you save it'); pg.get_by_role('button', name='Practice Mode').click(); ok('super admin gets practice settings', 'Starting virtual balance')
+    go('master-admin'); ok('staff sees admin', 'PRACTICE MODE')
+    nav = pg.locator('nav.side')
+    def has(n): return nav.get_by_role('button', name=n, exact=True).count()
+    assert has('Support messages') == 1 and has('Audit log') == 0 and has('Dashboard') == 0; print('PASS menu limited by role')
+    state['roles'] = ['super_admin']; pg.reload(); ok('admin opens on the practice dashboard', 'Practice dashboard')
+    for gone in ['KYC Management', 'Staking Plans']: assert has(gone) == 0, gone
+    ok('dashboard without the new SQL says what to run', '20270103000000_practice_admin.sql')
+    state['overview'] = True; pg.get_by_role('button', name='Refresh').click(); ok('dashboard shows totals', '2 · AED'); ok('price status', 'orders use this price')
     pg.screenshot(path='/tmp/shots/admin.png', full_page=True)
+    for n, text in [('Users', 'Asha Practice'), ('Buy Orders', 'Undo and refund'), ('Sell Orders', 'practice sell order'), ('Wallet Management', 'Update virtual balance'), ('Reward Settlements', 'Settle (virtual)'), ('Gold Inventory', 'Add sample record'), ('Vault Management', 'Sample vault name'), ('Reserve Verification', 'Sample counts add up'), ('Token Management', 'Sample AURG quantity'), ('Reward Funding', 'Sample pool'), ('Payment Management', 'koi paisa'), ('Physical Redemption', 'Request name'), ('Notifications', 'Send in-app message'), ('Website CMS', 'Publish announcement'), ('Stakes', 'Ready to release'), ('Plans', 'Create practice plan'), ('Settings', 'Starting virtual balance'), ('Staff & roles', 'Give role'), ('Audit log', 'No changes recorded yet')]:
+        nav.get_by_role('button', name=n, exact=True).click(); ok('admin section ' + n, text)
+    nav.get_by_role('button', name='Gold Inventory').click(); pg.get_by_label('Sample bar name').fill('Bar 1'); pg.get_by_label('Weight (grams)').fill('100'); pg.get_by_role('button', name='Add sample record').click(); ok('sample record saves', 'Saved (practice)'); assert state.get('record'); pg.screenshot(path='/tmp/shots/module.png')
+    nav.get_by_role('button', name='Settings').click(); ok('practice fees', 'Practice fees (optional)'); assert pg.get_by_text('Save withdrawal fees').count() == 0
+    pg.set_viewport_size({'width': 390, 'height': 844}); nav.get_by_role('button', name='Dashboard').click(); pg.evaluate('scrollTo(0,0)'); pg.wait_for_timeout(900); assert pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0; pg.screenshot(path='/tmp/shots/madmin.png'); print('PASS admin fits mobile')
+    pg.set_viewport_size({'width': 390, 'height': 844}); go(''); pg.locator('.gold-decor').wait_for(); pg.wait_for_timeout(900); pg.screenshot(path='/tmp/shots/mobhome.png')
+    for y in range(0, 9000, 500): pg.mouse.wheel(0, 500); pg.wait_for_timeout(120)
+    pg.wait_for_timeout(900); hidden = pg.evaluate("[...document.querySelectorAll('.reveal:not(.in)')].filter(e=>e.getBoundingClientRect().top<innerHeight).length"); assert hidden == 0, hidden
+    assert pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0; print('PASS scroll reveal shows everything on phone', flush=True)
+    pg.set_viewport_size({'width': 1280, 'height': 720}); go(''); pg.locator('.gold-decor').scroll_into_view_if_needed(); pg.wait_for_timeout(900); pg.screenshot(path='/tmp/shots/home.png')
     assert not errs, errs
     b.close()

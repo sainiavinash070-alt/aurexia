@@ -3,12 +3,16 @@ import { Link, Navigate } from 'react-router-dom';
 import { Page } from '../components/ui';
 import { STAFF_ROLES, useAuth, type StaffRole } from '../lib/auth';
 import { supabase } from '../lib/supabase';
-import { Customers, Fees, SiteNotice, Staff, StakingPlans, Tickets } from '../components/AdminTools';
+import { Customers, Fees, SiteNotice, Staff, Tickets } from '../components/AdminTools';
 import Invest from '../components/Invest';
+import { GoldDecor } from '../components/Motion';
+import Notes from '../components/Notes';
+import PracticeModule, { moduleNames } from '../components/PracticeModules';
 import AdminStatus from '../components/AdminStatus';
 import { Celebrate } from '../components/Celebrate';
 import MyGold from '../components/MyGold';
 import { TradeButton } from '../components/Market';
+import PracticeDashboard, { Section, useOverview, type View } from '../components/PracticeDashboard';
 import { PracticeAdmin, PracticeHome } from '../components/Practice';
 import { usePortfolio } from '../lib/holdings';
 
@@ -104,6 +108,8 @@ function CustomerHome({ userId }: { userId: string }) {
   return (
     <Page title="Dashboard" eyebrow={profile ? `Welcome, ${profile.full_name || 'customer'}` : 'Your account'}>
       <Welcome />
+      <GoldDecor />
+      <Notes />
       {profile === null && <p className="error">Your profile could not be loaded. Please contact support.</p>}
       {profile && profile.account_status !== 'active' && <div className="draft">Your account is restricted.</div>}
       <div className="row">{(['Deposit', 'Withdraw'] as const).map((k) => <TradeButton key={k} kind={k} ghost />)}<Link className="btn ghost small" to="/contact">Support</Link></div>
@@ -124,7 +130,7 @@ function CustomerHome({ userId }: { userId: string }) {
 }
 export const Dashboard = () => <Guard title="Dashboard">{(id) => <CustomerHome userId={id} />}</Guard>;
 
-type Module = { name: string; roles: StaffRole[]; table?: string; columns?: string };
+export type Module = { name: string; roles: StaffRole[]; table?: string; columns?: string };
 const all = [...STAFF_ROLES];
 const sa: StaffRole[] = ['super_admin'];
 const fin: StaffRole[] = ['super_admin', 'finance_admin'];
@@ -132,8 +138,18 @@ const comp: StaffRole[] = ['super_admin', 'compliance_officer'];
 const kyc: StaffRole[] = [...comp, 'kyc_officer'];
 const ops: StaffRole[] = ['super_admin', 'operations_manager'];
 const sup: StaffRole[] = [...ops, 'customer_support'];
+// The admin menu while the site runs in Practice mode. The real-money record screens stay in
+// the code (and stay protected by the database) but are replaced here by Practice versions.
+const money: StaffRole[] = ['super_admin', 'finance_admin'];
+const inGroup = (names: string[], roles: StaffRole[] = money) => names.map((name) => ({ name, roles }));
+const groups: [string, { name: string; roles: StaffRole[] }[]][] = [
+  ['Practice', [{ name: 'Dashboard', roles: money }, { name: 'Users', roles: all }, ...inGroup(['Buy Orders', 'Sell Orders', 'Stakes', 'Wallet Management', 'Reward Settlements', 'Plans'])]],
+  ['Sample records', inGroup(['Gold Inventory', 'Vault Management', 'Reserve Verification', 'Token Management', 'Reward Funding', 'Payment Management', 'Physical Redemption'])],
+  ['Website and admin', [...inGroup(['Notifications', 'Website CMS', 'Settings']), { name: 'Support messages', roles: sup }, { name: 'Staff & roles', roles: sa }, { name: 'Audit log', roles: comp }]],
+];
+const menu = groups.flatMap((g) => g[1]);
 // Who sees what mirrors the database policies; the database is what enforces it.
-const modules: Module[] = [
+export const realMoneyModules: Module[] = [
   { name: 'Customer Management', roles: all, table: 'profiles', columns: 'created_at,full_name,account_status' },
   { name: 'Staking Plans', roles: ['super_admin', 'finance_admin'], table: 'staking_plans', columns: 'created_at,name,lock_days,enabled' },
   { name: 'Staking Positions', roles: ['super_admin', 'finance_admin'], table: 'staking_positions', columns: 'created_at,user_id,buy_order_id,grams,stake_price_aed_per_gram,matures_at,status' },
@@ -162,38 +178,55 @@ function AdminHome({ userId }: { userId: string }) {
   const [roles, setRoles] = useState<StaffRole[]>();
   const [aal2, setAal2] = useState(false);
   const { session } = useAuth();
-  const [active, setActive] = useState(modules[0].name);
-  const [customers, setCustomers] = useState<number>();
   useEffect(() => {
     void supabase!.from('user_roles').select('role').eq('user_id', userId).then(({ data }) => setRoles((data ?? []).map((r) => r.role as StaffRole)));
     void supabase!.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => setAal2(data?.currentLevel === 'aal2'));
   }, [userId, session?.access_token]);
-  useEffect(() => { if (aal2 && roles?.length) void supabase!.from('profiles').select('id', { count: 'exact', head: true }).then(({ count }) => setCustomers(count ?? undefined)); }, [aal2, roles]);
   if (!roles) return <Page title="Master Admin"><p>Checking permissions…</p></Page>;
   if (!roles.length) return <Page title="Access denied" lead="Your account does not have a staff role."><AdminStatus email={session?.user.email} role={false} mfa={aal2} />{!aal2 && <Security />}<button className="btn" onClick={() => void supabase!.auth.signOut()}>Sign in with another account</button></Page>;
   if (!aal2) return <Page title="Master Admin" lead="Staff access requires two-step verification. Set it up below."><AdminStatus email={session?.user.email} role mfa={false} /><Security /></Page>;
-  const visible = modules.filter((m) => m.roles.some((r) => roles.includes(r)));
-  const mod = visible.find((m) => m.name === active) ?? visible[0];
+  return <AdminMenu roles={roles} userId={userId} />;
+}
+/** Only mounted for staff who passed the second factor. */
+function AdminMenu({ roles, userId }: { roles: StaffRole[]; userId: string }) {
+  const visible = menu.filter((m) => m.roles.some((r) => roles.includes(r)));
+  const [active, setActive] = useState(visible[0]?.name);
+  const [customers, setCustomers] = useState<number>();
+  useEffect(() => { void supabase!.from('profiles').select('id', { count: 'exact', head: true }).then(({ count }) => setCustomers(count ?? undefined)); }, []);
+  const name = visible.find((m) => m.name === active)?.name ?? visible[0]?.name;
+  const canSee = roles.some((r) => money.includes(r));
   return (
-    <Page title="Master Admin" eyebrow={roles.join(', ').replace(/_/g, ' ')}>
-      <div className="grid stats">
-        <div className="card"><p className="muted">Registered accounts</p><p className="big">{customers ?? '—'}</p></div>
-      </div>
+    <div className="wrap body">
+      <div className="draft"><strong>PRACTICE MODE</strong> · Sab kuch virtual hai. Asli paisa, deposit, withdraw aur asli gold band hai.</div>
       <div className="admin">
-        <div className="side">{visible.map((m) => <button key={m.name} className={m.name === mod.name ? 'on' : ''} onClick={() => setActive(m.name)}>{m.name}</button>)}</div>
-        <div>{mod.name === 'Staking Plans' ? <StakingPlans />
-          : mod.name === 'Fees & Deductions' ? <Fees />
-          : mod.name === 'Practice Mode' ? <PracticeAdmin />
-          : mod.name === 'Customer Management' ? <Customers roles={roles} me={userId} />
-          : mod.name === 'Support Tickets' ? <Tickets />
-          : mod.name === 'Staff & Permissions' ? <Staff me={userId} />
-          : mod.name === 'Website CMS' ? <SiteNotice />
-          : mod.table ? <><Table key={mod.table} title={mod.name} table={mod.table} columns={mod.columns!} limit={100} /><p className="muted">View only.</p></>
-          : null}</div>
+        <nav className="side" aria-label="Admin sections">{groups.map(([title, items]) => {
+          const mine = items.filter((m) => visible.includes(m));
+          return !!mine.length && <div className="side" key={title}><p className="eyebrow">{title}</p>{mine.map((m) => <button key={m.name} className={m.name === name ? 'on' : ''} onClick={() => setActive(m.name)}>{m.name}</button>)}</div>;
+        })}</nav>
+        <div>
+          {canSee && <PracticeViews view={name} accounts={customers} edit={roles.includes('super_admin')} />}
+          {name === 'Website CMS' && <Section title="Website CMS" practice={false} help="Har page ke upar dikhne wala announcement likhein; Practice / not real wali chetavni hamesha rahegi, hat nahi sakti."><SiteNoticeFor roles={roles} />{!roles.includes('super_admin') && <p className="muted">Badalne ke liye super_admin role chahiye.</p>}</Section>}
+          {name === 'Users' && <>
+            {!canSee && <h2>Users</h2>}
+            <p className="help">Neeche saare registered accounts hain; galat account ko Restrict karke rok sakte hain.</p>
+            <Customers roles={roles} me={userId} /></>}
+          {name === 'Plans' && <Section title="Practice staking plans" help="Yahan naya plan banayein, din badlein, ya plan ON/OFF karein; purane stake nahi badalte."><PracticeAdmin part="plans" /></Section>}
+          {name === 'Settings' && <Section title="Practice settings" help="Naye user ka starting balance, sabse bada order, practice ON/OFF aur optional fees yahan set karein.">
+            <PracticeAdmin part="settings" /><Fees practice /><p className="muted fine">Saved fees also show in the website price popups.</p></Section>}
+          {name === 'Support messages' && <Section title="Support messages" practice={false} help="Users ke message padhein aur status open, in progress ya closed karein."><Tickets /></Section>}
+          {name === 'Staff & roles' && <Section title="Staff & roles" practice={false} help="Kisi ko admin team mein jodein ya uska role hatayein; sirf bharose wale logon ko dein."><Staff me={userId} /></Section>}
+          {name === 'Audit log' && <Section title="Audit log" practice={false} help="Admin ne kab kya badla uska record; yeh badla ya mitaya nahi ja sakta."><Table title="Audit log" table="audit_logs" columns="created_at,actor_id,action,target" limit={100} empty="No changes recorded yet." /></Section>}
+        </div>
       </div>
-    </Page>
+    </div>
   );
 }
+function PracticeViews({ view, accounts, edit }: { view?: string; accounts?: number; edit: boolean }) {
+  const overview = useOverview();
+  if (view && moduleNames.includes(view)) return <PracticeModule name={view} overview={overview} edit={edit} />;
+  return view === 'Dashboard' || view === 'Users' || view === 'Orders' || view === 'Stakes' ? <PracticeDashboard view={view as View} overview={overview} accounts={accounts} /> : null;
+}
+const SiteNoticeFor = ({ roles }: { roles: StaffRole[] }) => (roles.includes('super_admin') ? <SiteNotice /> : null);
 /** Rendered by AdminShell only after sign-in; the database enforces every permission. */
 export function Admin() {
   const { session } = useAuth();

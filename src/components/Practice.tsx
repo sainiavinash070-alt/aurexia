@@ -139,16 +139,37 @@ export const PracticeHistory = ({ data }: { data: State }) => (
   </section>
 );
 
-export function PracticeHome() {
-  const { data, error } = usePractice();
-  const { price } = useGoldPrice();
+/** The user's practice purchases, each with what can be done to it now: sell, stake or unlock. */
+export function PracticeLots({ data, title }: { data: State; title: string }) {
   const [failed, setFailed] = useState('');
-  const gold = data ? lots(data).reduce((t, o) => t + Number(o.left), 0) : 0;
-  const locked = data ? data.stakes.filter((k) => !k.released_at).reduce((t, k) => t + Number(k.grams), 0) : 0;
   async function release(id: string) {
     const { error } = await supabase!.rpc('practice_release', { p_stake: id });
     setFailed(error ? explain(error.message) : ''); if (!error) changed();
   }
+  return (
+    <section className="card">
+      <h3>{title}</h3>
+      {!lots(data).length ? <p className="muted">No practice gold yet. Make a practice purchase to start.</p> : lots(data).map((o) => {
+        const k = staked(data, o.id);
+        return (
+          <div className="item" key={o.id}>
+            <span><strong>{vg(o.left!)}</strong> {o.side === 'reward' ? 'practice reward' : 'bought'} {when(o.created_at)} at {vaed(o.unit_price)} per gram{k && <><br /><span className="muted">{k.plan_name}: locked until {when(k.unlocks_at)}</span></>}</span>
+            {!k ? <span><TradeButton kind="Sell" holdingId={o.id} ghost /> <TradeButton kind="Stake" holdingId={o.id} ghost /></span>
+              : Date.parse(k.unlocks_at) <= Date.now() ? <button className="btn small" onClick={() => void release(k.id)}>Unlock practice gold</button>
+              : <span className="badge">Locked · virtual</span>}
+          </div>
+        );
+      })}
+      {failed && <p className="error">{failed}</p>}
+    </section>
+  );
+}
+
+export function PracticeHome() {
+  const { data, error } = usePractice();
+  const { price } = useGoldPrice();
+  const gold = data ? lots(data).reduce((t, o) => t + Number(o.left), 0) : 0;
+  const locked = data ? data.stakes.filter((k) => !k.released_at).reduce((t, k) => t + Number(k.grams), 0) : 0;
   return (
     <>
       <h2>Practice account · virtual</h2>
@@ -159,21 +180,7 @@ export function PracticeHome() {
           <div className="grid stats">
             {[['Virtual balance', vaed(data.balance)], ['Practice gold', vg(gold)], ['Gold value now (virtual)', price ? vaed(gold * price) : '—'], ['Practice total (virtual)', price ? vaed(Number(data.balance) + gold * price) : '—'], ['Staked (virtual)', vg(locked)], ['Available (virtual)', vg(gold - locked)]].map(([l, v]) => <div className="card" key={l}><p className="muted">{l}</p><p className="big">{v}</p></div>)}
           </div>
-          <section className="card">
-            <h3>Practice portfolio</h3>
-            {!lots(data).length ? <p className="muted">No practice gold yet. Make a practice purchase to start.</p> : lots(data).map((o) => {
-              const k = staked(data, o.id);
-              return (
-                <div className="item" key={o.id}>
-                  <span><strong>{vg(o.left!)}</strong> {o.side === 'reward' ? 'practice reward' : 'bought'} {when(o.created_at)} at {vaed(o.unit_price)} per gram{k && <><br /><span className="muted">{k.plan_name}: locked until {when(k.unlocks_at)}</span></>}</span>
-                  {!k ? <span><TradeButton kind="Sell" holdingId={o.id} ghost /> <TradeButton kind="Stake" holdingId={o.id} ghost /></span>
-                    : Date.parse(k.unlocks_at) <= Date.now() ? <button className="btn small" onClick={() => void release(k.id)}>Unlock practice gold</button>
-                    : <span className="badge">Locked · virtual</span>}
-                </div>
-              );
-            })}
-            {failed && <p className="error">{failed}</p>}
-          </section>
+          <PracticeLots data={data} title="Practice portfolio" />
           <GoldMarket />
           <div className="pair">
             <Graph title="Practice investment graph (virtual)" points={series(data.orders.map((o) => ({ at: o.created_at, grams: (o.side === 'sell' ? -1 : 1) * Number(o.grams) })))} error={false} price={price} empty="Your practice investment graph starts with your first practice purchase." />
@@ -187,7 +194,7 @@ export function PracticeHome() {
 }
 
 const blank = { id: '', name: '', lock_days: '30', reward_rate: '', min_grams: '0.001', max_grams: '1000', enabled: true };
-export function PracticeAdmin() {
+export function PracticeAdmin({ part }: { part: 'plans' | 'settings' }) {
   const [data, setData] = useState<{ settings: { enabled: boolean; start_balance_aed: number; max_order_aed: number | null }; plans: Plan[] }>();
   const [msg, setMsg] = useState('');
   const [start, setStart] = useState('');
@@ -211,19 +218,16 @@ export function PracticeAdmin() {
     <label>{label}<input type={type} step="any" min={type === 'number' ? 0 : undefined} required={required} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>;
   return (
     <section className="card">
-      <h3>Practice Mode (virtual)</h3>
-      <p className="muted">Separate from real staking plans and money records. Fees saved under Fees &amp; Deductions also apply to practice orders.</p>
       {msg && <p role="status">{msg}</p>}
       {data && (
         <>
-          <form className="form" onSubmit={(e) => void save(e, 'admin_practice_settings', { p_enabled: on, p_start: Number(start), p_max: max === '' ? null : Number(max) })}>
+          {part === 'settings' && <form className="form" onSubmit={(e) => void save(e, 'admin_practice_settings', { p_enabled: on, p_start: Number(start), p_max: max === '' ? null : Number(max) })}>
             <label>Starting virtual balance (AED, for new practice accounts)<input type="number" min="0" step="any" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
             <label>Largest practice purchase (AED, empty for no limit)<input type="number" min="0" step="any" value={max} onChange={(e) => setMax(e.target.value)} /></label>
             <label className="check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> Practice trading is ON</label>
             <button className="btn small">Save practice settings</button>
-          </form>
-          <h4>Practice staking plans</h4>
-          <form className="form" onSubmit={(e) => void save(e, 'admin_practice_plan', { p_id: f.id || null, p_name: f.name, p_lock_days: Number(f.lock_days), p_rate: f.reward_rate === '' ? null : Number(f.reward_rate), p_min: Number(f.min_grams), p_max: Number(f.max_grams), p_enabled: f.enabled }, () => setF(blank))}>
+          </form>}
+          {part === 'plans' && <><form className="form" onSubmit={(e) => void save(e, 'admin_practice_plan', { p_id: f.id || null, p_name: f.name, p_lock_days: Number(f.lock_days), p_rate: f.reward_rate === '' ? null : Number(f.reward_rate), p_min: Number(f.min_grams), p_max: Number(f.max_grams), p_enabled: f.enabled }, () => setF(blank))}>
             {field('name', 'Plan name', 'text')}
             {field('lock_days', 'Lock days')}
             {field('reward_rate', 'Practice reward (% a year, virtual, optional)', 'number', false)}
@@ -235,7 +239,7 @@ export function PracticeAdmin() {
           {data.plans.map((p) => (
             <div className="item" key={p.id}><span><strong>{p.name}</strong> · {p.lock_days} days · {p.reward_rate ?? 0}% · {p.enabled ? 'ON' : 'OFF'}</span>
               <button className="btn ghost small" onClick={() => setF({ id: p.id, name: p.name, lock_days: String(p.lock_days), reward_rate: String(p.reward_rate ?? ''), min_grams: String(p.min_grams), max_grams: String(p.max_grams), enabled: p.enabled })}>Edit</button></div>
-          ))}
+          ))}</>}
         </>
       )}
     </section>

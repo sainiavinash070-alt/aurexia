@@ -1,3 +1,4 @@
+import { GoldDecor } from '../components/Motion';
 import { motion } from 'framer-motion';
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -28,6 +29,7 @@ export default function Home() {
           <div className="coin-box"><Fallback><Suspense fallback={flatCoin}><CoinScene /></Suspense></Fallback></div>
         </div>
       </section>
+      <GoldDecor />
       <section className="wrap section">
         <Reveal><h2>Live gold price</h2><GoldMarket /><div className="row"><TradeButton kind="Buy" /><TradeButton kind="Sell" ghost /></div></Reveal>
       </section>

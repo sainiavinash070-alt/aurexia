@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { useGoldPrice } from '../lib/price';
 import { SuccessDialog } from './Celebrate';
 import { TradeButton } from './Market';
-import { NOTICE, PracticeHistory, lots, staked, usePractice, vaed, vg, when, type State } from './Practice';
+import { NOTICE, PracticeHistory, PracticeLots, lots, staked, usePractice, vaed, vg, when, type State } from './Practice';
 
 export const PracticeNote = ({ children }: { children?: ReactNode }) => <p className="draft"><strong>Practice · virtual.</strong> No real gold or token exists. {children ?? 'No cash value.'}</p>;
 
@@ -128,12 +128,12 @@ export const WalletPractice = () => {
     <>
       <p className="draft">{NOTICE}</p>
       <div className="row"><TradeButton kind="Buy" /><TradeButton kind="Sell" ghost /><TradeButton kind="Stake" ghost /></div>
-      <Mine>{(d) => <><Stats items={[['Virtual balance', vaed(d.balance)], ['Practice gold', vg(held(d))], ['Gold value now (virtual)', price ? vaed(held(d) * price) : '—']]} /><PracticeHistory data={d} /></>}</Mine>
+      <Mine>{(d) => <><Stats items={[['Virtual balance', vaed(d.balance)], ['Practice gold', vg(held(d))], ['Gold value now (virtual)', price ? vaed(held(d) * price) : '—']]} /><PracticeLots data={d} title="Your practice gold: sell, stake or unlock" /><PracticeHistory data={d} /></>}</Mine>
       <p className="muted">Deposit and withdraw are off. This wallet has no address and cannot send or receive anything. Please do not send money or crypto to anyone for AUREXIA.</p>
     </>
   );
 };
 
 export const StakingPlansPractice = () => (
-  <Mine>{(d) => d.plans.length ? <div className="grid">{d.plans.map((p) => <article className="card" key={p.id}><h3>{p.name}</h3><p>Locked for {p.lock_days} days</p><p>{p.reward_rate ? `Practice reward ${p.reward_rate}% a year, virtual only` : 'No practice reward'}</p></article>)}</div> : <p className="muted">No practice plan is switched on.</p>}</Mine>
+  <Mine>{(d) => <>{d.plans.length ? <div className="grid">{d.plans.map((p) => <article className="card" key={p.id}><h3>{p.name}</h3><p>Locked for {p.lock_days} days</p><p>{p.reward_rate ? `Practice reward ${p.reward_rate}% a year, virtual only` : 'No practice reward'}</p></article>)}</div> : <p className="muted">No practice plan is switched on.</p>}<PracticeLots data={d} title="Stake or unlock your practice gold" /></>}</Mine>
 );

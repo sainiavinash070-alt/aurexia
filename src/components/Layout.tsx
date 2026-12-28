@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { ScrollReveal } from './Motion';
 import { supabase } from '../lib/supabase';
 
 const main: [string, string][] = [['/about', 'About'], ['/token', 'AURG Token'], ['/tokenization', 'Tokenization'], ['/price', 'Gold Price'], ['/staking', 'Staking'], ['/security', 'Security'], ['/faq', 'FAQ']];
@@ -42,6 +43,7 @@ export default function Layout() {
           </div>
         </div>
       </nav>
+      <ScrollReveal />
       <main><Outlet /></main>
       <footer>
         <div className="wrap foot">

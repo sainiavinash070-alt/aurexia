@@ -241,4 +241,55 @@ await test('practice admin: role and second factor; limits, pause and reward app
   await as(boss, 'select public.admin_practice_settings(false, 500, null)', 'aal2');
   await assert.rejects(call(alice, `practice_buy(10, ${req(0)})`), /paused/);
 });
+await test('practice admin overview: staff with second factor only, sees every user', async () => {
+  await denied(as(null, 'select public.practice_admin_overview()'));
+  await denied(as(alice, 'select public.practice_admin_overview()', 'aal2'));
+  await denied(as(boss, 'select public.practice_admin_overview()'));
+  const o = (await as(boss, 'select public.practice_admin_overview() as r', 'aal2')).rows[0].r;
+  assert.ok(o.users.some((u) => u.user_id === alice) && o.orders.length > 0 && o.stakes.length > 0);
+    assert.equal(o.totals.users, o.users.length);
+});
+const adm = (sql, who = boss, aal = 'aal2') => as(who, `select public.${sql} as r`, aal);
+const view = async () => (await adm('practice_admin_overview()')).rows[0].r;
+await test('practice admin actions: super_admin with second factor only; tables are closed', async () => {
+  const calls = [`admin_practice_record('vault', null, 'V', null, '', 'open', null)`, `admin_practice_balance('${alice}', 5, 'test')`, `admin_practice_notify(null, 't', 'b')`, `admin_practice_check('${lot}')`, `admin_practice_undo_buy('${lot}')`, `admin_practice_settle('${lot}')`];
+  for (const c of calls) { await denied(adm(c, alice)); await denied(adm(c, boss, 'aal1')); await denied(adm(c, null)); }
+  for (const t of ['practice_records', 'practice_notes']) await denied(as(boss, `select * from public.${t}`, 'aal2'));
+  await denied(adm(`practice_admin_log('x', 'y', '{}')`));
+});
+await test('practice records save and edit; payment entries take no details', async () => {
+  const id = (await adm(`admin_practice_record('inventory', null, 'Sample bar', 100, '999.9', 'available', null)`)).rows[0].r;
+  await adm(`admin_practice_record('inventory', '${id}', 'Sample bar', 90, '', 'retired', null)`);
+  assert.equal((await view()).records.find((r) => r.id === id).status, 'retired');
+  await adm(`admin_practice_record('payment', null, 'Virtual buy check', null, null, 'done', '${alice}')`);
+  await denied(adm(`admin_practice_record('payment', null, 'Card 4111', null, null, 'done', null)`));
+});
+await test('practice balance, undo, check and settle follow the rules', async () => {
+  await adm('admin_practice_settings(true, 500, null)');
+  const before = (await call(alice, 'practice_state()')).balance;
+  await adm(`admin_practice_balance('${alice}', 1000, 'top up')`);
+  assert.equal((await call(alice, 'practice_state()')).balance, before + 1000);
+  await assert.rejects(adm(`admin_practice_balance('${alice}', -99999999, 'too much')`), /below zero/);
+  await gold(4000);
+  const o = await call(alice, `practice_buy(100, ${req('a')})`.replace(req('a'), "'11111111-1111-4111-8111-111111111111'"));
+  await adm(`admin_practice_check('${o.id}')`); await adm(`admin_practice_check('${o.id}')`);
+  assert.equal((await view()).orders.find((x) => x.id === o.id).checked, true);
+  await adm(`admin_practice_undo_buy('${o.id}')`);
+  assert.equal((await call(alice, 'practice_state()')).balance, before + 1000);
+  await assert.rejects(adm(`admin_practice_undo_buy('${o.id}')`), /already sold/);
+  const p = await call(alice, `practice_buy(100, '22222222-2222-4222-8222-222222222222')`);
+  const plan = (await plans())[0];
+  const s = await call(alice, `practice_stake('${p.id}', '${plan.id}')`);
+  await assert.rejects(adm(`admin_practice_settle('${s.id}')`), /locked until/);
+  await db.exec("update public.practice_stakes set unlocks_at = now() - interval '1 minute'");
+  await adm(`admin_practice_settle('${s.id}')`);
+  await assert.rejects(adm(`admin_practice_settle('${s.id}')`), /already settled/);
+});
+await test('practice notifications reach the right user', async () => {
+  await adm(`admin_practice_notify(null, 'All', 'hello')`);
+  await adm(`admin_practice_notify('${alice}', 'Only A', 'hi')`);
+  assert.equal((await call(alice, 'practice_notifications()')).length, 2);
+  assert.equal((await as(bob, 'select public.practice_notifications() as r', 'aal2')).rows[0].r.length, 1);
+  await denied(as(null, 'select public.practice_notifications()'));
+});
 console.log(`${n} database tests passed`);

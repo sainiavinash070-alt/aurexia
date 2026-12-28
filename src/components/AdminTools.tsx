@@ -87,16 +87,16 @@ function FeeForm({ kind, label, row, reload }: { kind: string; label: string; ro
     </form>
   );
 }
-export function Fees() {
+export function Fees({ practice = false }: { practice?: boolean }) {
   const [rows, setRows] = useState<Row[]>();
   const [error, setError] = useState('');
   const load = useCallback(() => { void supabase!.from('fee_schedules').select('kind,spread_pct,fee_pct,fee_aed,tax_pct,tax_on').then(({ data, error }) => { setRows(data ?? []); setError(error ? 'This is not available yet. The latest database update needs to be applied.' : ''); }); }, []);
   useEffect(load, [load]);
   return (
     <section className="card">
-      <h3>Fees &amp; Deductions</h3>
+      <h3>{practice ? 'Practice fees (optional)' : 'Fees & Deductions'}</h3>
       <p className="muted">Nothing is set until you save it. Enter 0 where there is no charge. Saved rates are shown to visitors in the price popups. Every change is recorded in the audit log.</p>
-      {error ? <p className="error">{error}</p> : !rows ? <p className="muted">Loading…</p> : <div className="pair">{feeKinds.map(([kind, label]) => <FeeForm key={kind} kind={kind} label={label} row={rows.find((r) => r.kind === kind)} reload={load} />)}</div>}
+      {error ? <p className="error">{practice && 'Fees edit karne ke liye Supabase mein 20270101000000_fees.sql ek baar chalayein. '}{error}</p> : !rows ? <p className="muted">Loading…</p> : <div className="pair">{feeKinds.filter(([kind]) => !practice || kind !== 'withdraw').map(([kind, label]) => <FeeForm key={kind} kind={kind} label={label} row={rows.find((r) => r.kind === kind)} reload={load} />)}</div>}
     </section>
   );
 }
