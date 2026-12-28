@@ -1,11 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Page } from '../components/ui';
-import { Celebrate } from '../components/Celebrate';
+import { SuccessDialog } from '../components/Celebrate';
 import { useAuth } from '../lib/auth';
 import { siteUrl, supabase } from '../lib/supabase';
 
-type Msg = { error?: string; ok?: string };
+type Msg = { error?: string; ok?: string; seen?: boolean };
 function AuthForm({ title, submit, onSubmit, children, footer }: { title: string; submit: string; onSubmit: (f: Record<string, string>) => Promise<Msg | void>; children: ReactNode; footer?: ReactNode }) {
   const [msg, setMsg] = useState<Msg>({});
   const [busy, setBusy] = useState(false);
@@ -25,7 +25,8 @@ function AuthForm({ title, submit, onSubmit, children, footer }: { title: string
         {!supabase && <div className="draft">Accounts are not available right now.</div>}
         <fieldset disabled={!supabase || busy}>{children}<button className="btn" type="submit">{busy ? 'Please wait…' : submit}</button></fieldset>
         {msg.error && <p className="error" role="alert">{msg.error}</p>}
-        {msg.ok && (title === 'Registration' ? <><Celebrate title="Account created" note="One step left: verify your email." /><p className="ok">{msg.ok}</p></> : <p className="ok" role="status">{msg.ok}</p>)}
+        {msg.ok && <p className="ok" role="status">{msg.ok}</p>}
+        {msg.ok && !msg.seen && title === 'Registration' && <SuccessDialog title="Almost there!" note="One step left: verify your email" onClose={() => setMsg((m) => ({ ok: m.ok, seen: true }))}><p>{msg.ok}</p></SuccessDialog>}
         {footer}
       </form>
     </Page>

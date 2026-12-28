@@ -61,7 +61,7 @@ with sync_playwright() as p:
     def fill(**kw):
         for k, v in kw.items(): pg.fill(f'[name={k}]', v)
     go('dashboard'); ok('signed-out visitor is sent to login', 'Forgot password?')
-    go('register'); fill(full_name='Stub User', email='t@example.test', password='correct-password'); pg.check('input[type=checkbox]'); pg.click('button[type=submit]'); ok('sign-up asks for email verification', 'Check your email')
+    go('register'); fill(full_name='Stub User', email='t@example.test', password='correct-password'); pg.check('input[type=checkbox]'); pg.click('button[type=submit]'); ok('sign-up asks for email verification', 'Check your email'); pg.locator('dialog[open] .fireworks').wait_for(); pg.wait_for_timeout(900); pg.screenshot(path='/tmp/shots/regpop.png'); pg.locator('dialog[open]').get_by_role('button', name='Done').click(); pg.locator('dialog[open]').wait_for(state='detached', timeout=4000); print('PASS registration popup opens and closes', flush=True)
     go('forgot-password'); fill(email='t@example.test'); pg.click('button[type=submit]'); ok('password reset request', 'a reset link has been sent')
     go('login'); fill(email='t@example.test', password='wrong-password'); pg.click('button[type=submit]'); ok('wrong password is refused', 'Invalid login credentials')
     fill(password='correct-password'); pg.click('button[type=submit]'); ok('login opens dashboard', 'Welcome, Stub User'); ok('admin message reaches dashboard', 'Hello from admin'); ok('practice account is shown', '10,000.00 virtual')
@@ -71,9 +71,9 @@ with sync_playwright() as p:
     print('PASS deposit and withdraw cannot be confirmed', flush=True)
     ok('empty practice graph', 'starts with your first practice purchase'); ok('no practice gold yet', 'No practice gold yet')
     pg.get_by_role('button', name='Practice Buy', exact=True).click(); d = pg.locator('dialog[open]'); d.get_by_label('Amount (virtual AED)').fill('1000'); d.get_by_role('button', name='Confirm practice buy').click()
-    d.get_by_text('Practice receipt').wait_for(); d.get_by_text('Practice buy successful').wait_for(); pg.wait_for_timeout(1100); assert 'No cash value' in d.inner_text(); pg.screenshot(path='/tmp/shots/receipt.png'); d.get_by_role('button', name='Close').click(); print('PASS practice buy gives a virtual receipt', flush=True)
+    d.get_by_text('Practice receipt').wait_for(); d.get_by_text('Practice buy successful').wait_for(); assert d.locator('.fireworks').count() == 1; pg.wait_for_timeout(900); assert 'No cash value' in d.inner_text(); pg.screenshot(path='/tmp/shots/receipt.png'); d.get_by_role('button', name='Close').click(); print('PASS practice buy gives a virtual receipt', flush=True)
     ok('portfolio shows the purchase', 'at AED 400.00 virtual per gram'); pg.locator('.pair svg').first.wait_for(); print('PASS practice investment graph')
-    pg.get_by_role('button', name='Practice Stake', exact=True).first.click(); d = pg.locator('dialog[open]'); d.get_by_role('button', name='Confirm practice stake').click(); d.get_by_text('Practice receipt').wait_for(); d.get_by_role('button', name='Close').click()
+    pg.get_by_role('button', name='Practice Stake', exact=True).first.click(); d = pg.locator('dialog[open]'); d.get_by_role('button', name='Confirm practice stake').click(); d.get_by_text('Practice receipt').wait_for(); assert d.locator('.fireworks').count() == 0; d.get_by_role('button', name='Close').click()
     ok('stake is locked', 'locked until'); assert pg.locator('.pair svg').count() == 2; print('PASS practice stake and staking graph')
     pg.screenshot(path='/tmp/shots/dash.png', full_page=True)
     pg.set_viewport_size({'width': 390, 'height': 844}); assert pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0; pg.screenshot(path='/tmp/shots/mobdash.png', full_page=True); print('PASS practice dashboard fits mobile'); pg.set_viewport_size({'width': 1280, 'height': 720})
@@ -106,10 +106,11 @@ with sync_playwright() as p:
     nav.get_by_role('button', name='Gold Inventory').click(); pg.get_by_label('Sample bar name').fill('Bar 1'); pg.get_by_label('Weight (grams)').fill('100'); pg.get_by_role('button', name='Add sample record').click(); ok('sample record saves', 'Saved (practice)'); assert state.get('record'); pg.screenshot(path='/tmp/shots/module.png')
     nav.get_by_role('button', name='Settings').click(); ok('practice fees', 'Practice fees (optional)'); assert pg.get_by_text('Save withdrawal fees').count() == 0
     pg.set_viewport_size({'width': 390, 'height': 844}); nav.get_by_role('button', name='Dashboard').click(); pg.evaluate('scrollTo(0,0)'); pg.wait_for_timeout(900); assert pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0; pg.screenshot(path='/tmp/shots/madmin.png'); print('PASS admin fits mobile')
-    pg.set_viewport_size({'width': 390, 'height': 844}); go(''); pg.locator('.gold-decor').wait_for(); pg.wait_for_timeout(900); pg.screenshot(path='/tmp/shots/mobhome.png')
+    pg.set_viewport_size({'width': 390, 'height': 844}); go(''); pg.locator('.scene').wait_for(); P = "parseFloat(document.querySelector('.scene').style.getPropertyValue('--p'))"
+    pg.locator('.stage').scroll_into_view_if_needed(); pg.wait_for_timeout(900); first = pg.evaluate(P); pg.screenshot(path='/tmp/shots/mobhome.png'); pg.mouse.wheel(0, 250); pg.wait_for_timeout(900); assert pg.evaluate(P) > first; pg.screenshot(path='/tmp/shots/mob3d.png'); print('PASS 3D scene turns with scroll', flush=True); pg.evaluate('scrollTo(0,0)')
     for y in range(0, 9000, 500): pg.mouse.wheel(0, 500); pg.wait_for_timeout(120)
     pg.wait_for_timeout(900); hidden = pg.evaluate("[...document.querySelectorAll('.reveal:not(.in)')].filter(e=>e.getBoundingClientRect().top<innerHeight).length"); assert hidden == 0, hidden
     assert pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0; print('PASS scroll reveal shows everything on phone', flush=True)
-    pg.set_viewport_size({'width': 1280, 'height': 720}); go(''); pg.locator('.gold-decor').scroll_into_view_if_needed(); pg.wait_for_timeout(900); pg.screenshot(path='/tmp/shots/home.png')
+    pg.set_viewport_size({'width': 1280, 'height': 720}); go(''); pg.locator('.stage').scroll_into_view_if_needed(); pg.wait_for_timeout(900); pg.screenshot(path='/tmp/shots/home.png')
     assert not errs, errs
     b.close()

@@ -96,7 +96,7 @@ function Welcome() {
     const t = setTimeout(() => setShow(false), 2600);
     return () => clearTimeout(t);
   }, [show]);
-  return show ? <div className="welcome"><Celebrate title="Welcome to AUREXIA" note="Signed in · Practice mode is virtual, with no cash value" /></div> : null;
+  return show ? <div className="welcome"><Celebrate fireworks title="Welcome to AUREXIA" note="Signed in · Practice mode is virtual, with no cash value" /></div> : null;
 }
 
 function CustomerHome({ userId }: { userId: string }) {

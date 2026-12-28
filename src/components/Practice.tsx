@@ -44,7 +44,7 @@ function Receipt({ order, stake }: { order?: Order; stake?: Stake }) {
     : [['Type', 'Practice stake'], ['Plan', stake!.plan_name], ['Gold', vg(stake!.grams)], ['Locked until', when(stake!.unlocks_at)], ['Practice reward', stake!.reward_rate ? `${stake!.reward_rate}% a year, virtual` : 'None'], ['Reference', stake!.id.slice(0, 8)]];
   return (
     <div className="receipt" role="status">
-      <Celebrate title={order ? `Practice ${order.side} successful` : 'Practice stake locked'} />
+      <Celebrate title={order ? `Practice ${order.side} successful` : 'Practice stake locked'} fireworks={order?.side === 'buy'} />
       <h4>Practice receipt · virtual</h4>
       <table className="breakdown"><tbody>{rows.map(([a, b]) => <tr key={a}><th>{a}</th><td>{b}</td></tr>)}</tbody></table>
       <p className="muted fine">{NOTICE}</p>

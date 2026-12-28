@@ -112,3 +112,30 @@ dialog.modal[open]{animation:dialog-in .32s cubic-bezier(.2,1.2,.4,1) both}dialo
 @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.card,.side button{transition:none}.btn::after,.stats .card::before{display:none}.stats .big,.item,dialog.modal[open],dialog.modal[open]::backdrop,.gold-decor .coin,.gold-decor .bar{animation:none}}
 nav.side>.side{margin-bottom:6px}nav.side .eyebrow{margin:6px 0 2px}
 @media (max-width:800px){nav.side>.side{flex-direction:row;flex-wrap:wrap;gap:6px}nav.side .eyebrow{width:100%}nav.side button{border-color:var(--line);border-radius:999px;padding:5px 11px;font-size:.82rem}}
+
+/* Scroll-driven 3D illustration */
+.scene{--p:.45;text-align:center;padding:10px 12px 24px;overflow:hidden}
+.stage{position:relative;height:420px;perspective:900px;display:grid;place-items:center;contain:layout paint}
+.glow{position:absolute;width:min(560px,90vw);height:220px;border-radius:50%;background:radial-gradient(closest-side,#d4af3740,transparent);bottom:20px}
+.rig{position:relative;width:0;height:0;transform-style:preserve-3d;transform:translateY(calc(70px - var(--p) * 60px)) rotateX(-22deg) rotateY(calc(var(--p) * 260deg - 140deg))}
+.cube{position:absolute;left:-50px;top:-19px;width:100px;height:38px;transform-style:preserve-3d;transform:translate3d(var(--x),calc(var(--l) * -40px - var(--l) * var(--p) * 26px),0)}
+.cube i{position:absolute;left:0;top:0;width:100px;height:38px;font-style:normal;background:linear-gradient(115deg,#8a6a1f,#e8c766 45%,#fff1bd 52%,#c9a23a 62%,#7c5d18);border:1px solid #f6e3a166}
+.cube .f{transform:translateZ(30px)}.cube .b{transform:rotateY(180deg) translateZ(30px)}
+.cube .l{width:60px;left:20px;transform:rotateY(-90deg) translateZ(50px);filter:brightness(.7)}.cube .r{width:60px;left:20px;transform:rotateY(90deg) translateZ(50px);filter:brightness(.7)}
+.cube .t{height:60px;top:-11px;transform:rotateX(90deg) translateZ(19px);filter:brightness(1.12);display:grid;place-items:center;font-size:.72rem;font-weight:700;letter-spacing:.14em;color:#3a2a08}
+.orbit{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:600 1.4rem 'Cormorant Garamond',serif;color:#2a1f08;background:linear-gradient(135deg,#8a6a1f,#f6e3a1 45%,#b48b2c 70%,#f1ddb0);box-shadow:0 0 0 3px #b48b2c88,0 0 18px #d4af3766;
+transform:rotateY(calc(var(--i) * 60deg + var(--p) * 200deg)) translateZ(215px) translateY(calc(var(--i) * 18px - 80px - var(--p) * 30px)) rotateY(calc(var(--p) * 540deg))}
+@media (max-width:600px){.stage{height:320px;perspective:700px}.stage .rig{scale:.66}}
+@media (prefers-reduced-motion:reduce){.scene{--p:.45}}
+
+/* Firecracker pop */
+.celebrate{position:relative}.celebrate>:not(.fireworks){position:relative;z-index:1}
+.fireworks{position:absolute;inset:-12px 0 -30px;overflow:hidden;pointer-events:none}.cracker{position:absolute;width:0;height:0}
+.cracker i{position:absolute;opacity:0;animation:crack 1.3s var(--d) cubic-bezier(.1,.7,.3,1) 2 both}
+.cracker .ray{left:-2px;top:-7px;width:4px;height:14px;border-radius:4px;background:linear-gradient(#fff6cf,#d4af37,transparent)}
+.cracker .gcoin{left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,#8a6a1f,#fff1bd 50%,#b48b2c);box-shadow:0 0 8px #f6e3a1}
+@keyframes crack{0%{opacity:0;transform:rotate(var(--a)) translateY(0) scale(.4)}12%{opacity:1}70%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-86px) scale(1)}}
+.welcome .fireworks{inset:0}.welcome .celebrate{width:min(420px,92vw);padding:60px 0}
+.auth-card{border:1px solid #d4af3799;border-radius:20px;box-shadow:0 0 0 1px #d4af3722,0 24px 60px #000a,0 0 46px #d4af3733;animation:card-pop .6s cubic-bezier(.2,1.4,.4,1) both,glow 3.6s .6s ease-in-out infinite}
+@keyframes card-pop{from{opacity:0;transform:translateY(30px) scale(.9)}to{opacity:1;transform:none}}@keyframes glow{0%,100%{box-shadow:0 24px 60px #000a,0 0 30px #d4af3722}50%{box-shadow:0 24px 60px #000a,0 0 60px #d4af3766}}
+@media (prefers-reduced-motion:reduce){.fireworks{display:none}.auth-card{animation:none}}
