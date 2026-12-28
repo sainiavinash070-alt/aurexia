@@ -1,10 +1,12 @@
 # AUREXIA — phase 1
 
-Public website plus account, dashboard and admin foundations. **AURG is not on sale and nothing is backed by gold today.** No payments, minting, staking, redemption, wallet, KYC, price or reserve service is connected.
+Public website plus account, dashboard and admin foundations. Live gold price in AED is indicative only (gold-api.com; history from the CC0 exchange-api).
+
+**AURG is not on sale and nothing is backed by gold today.** No payments, minting, staking, redemption, wallet, KYC, dealing-price or reserve service is connected.
 
 ## Switch on accounts (Supabase)
 1. Create a project at supabase.com.
-2. SQL Editor: run `supabase/migrations/20261229000000_init.sql` once (new project only; review by hand against any existing database).
+2. SQL Editor: run `supabase/migrations/20261229000000_init.sql` once (new project only; review by hand against any existing database), then `supabase/migrations/20261230000000_phase2.sql` once.
 3. Authentication > URL Configuration: set Site URL to the live website address and add `<site>/login` and `<site>/reset-password` (and `<site>/**`) as redirect URLs.
 4. Authentication: keep "Confirm email" on, set minimum password length 10, enable TOTP MFA, and set up your own SMTP sender before real users.
 5. GitHub repo > Settings > Secrets and variables > Actions > **Variables**: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the public anon key, never service_role). Then Actions > run "Test and publish website".

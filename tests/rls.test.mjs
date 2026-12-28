@@ -92,4 +92,43 @@ await test('every column the dashboards ask for exists', async () => {
   assert.ok(found.length >= 20);
   for (const [, table, cols] of found) await db.query(`select ${cols} from public.${table}`);
 });
+await test('visitors can read only the notice and switched-on plans', async () => {
+  assert.equal((await as(null, 'select * from public.public_staking_plans()')).rows.length, 0);
+  await as(null, 'select public.get_site_notice()');
+  await denied(as(null, 'select * from public.staking_plans'));
+  await denied(as(null, "select public.admin_set_site_notice('x')"));
+});
+const save = (rate, on, legal, id = 'null') => `select public.admin_save_staking_plan(${id}, 'Ninety', 90, ${rate}, 1, 100, ${on}, '${legal}') as id`;
+let plan;
+await test('only finance staff with a second factor can save plans; switching on needs legal approval', async () => {
+  await denied(as(alice, save(5, false, ''), 'aal2'));
+  await denied(as(boss, save(5, false, '')));
+  await denied(as(boss, save(5, true, ' '), 'aal2').catch((e) => { throw new Error('not allowed: ' + e.message); }));
+  plan = (await as(boss, save(5, false, ''), 'aal2')).rows[0].id;
+  await as(boss, save(6, true, 'TEST-REF', `'${plan}'`), 'aal2');
+  assert.equal((await as(null, 'select * from public.public_staking_plans()')).rows.length, 1);
+  assert.ok((await db.query("select 1 from public.audit_logs where action like 'staking_plan_%'")).rows.length >= 2);
+});
+await test('a customer cannot open a stake from the browser', async () => {
+  await denied(as(alice, `insert into public.staking_positions (user_id, plan_id, grams, matures_at, stake_price_aed_per_gram) values ('${alice}', '${plan}', 5, now(), 400)`));
+});
+await test('lock rule: no early exit and fixed terms, even for server code', async () => {
+  await db.query('insert into public.staking_positions (user_id, plan_id, grams, stake_price_aed_per_gram, matures_at) values ($1, $2, 5, 400, now())', [alice, plan]);
+  const r = (await db.query("select lock_days, reward_rate, matures_at > now() + interval '89 days' as locked from public.staking_positions")).rows[0];
+  assert.equal(r.lock_days, 90); assert.equal(Number(r.reward_rate), 6); assert.ok(r.locked);
+  for (const sql of ["update public.staking_positions set status = 'withdrawn'", "update public.staking_positions set status = 'completed'", 'update public.staking_positions set matures_at = now()', 'delete from public.staking_positions'])
+    await assert.rejects(db.exec(sql), /locked|immutable/);
+  await as(boss, save(9, true, 'TEST-REF', `'${plan}'`), 'aal2');
+  assert.equal(Number((await db.query('select reward_rate from public.staking_positions')).rows[0].reward_rate), 6);
+  // Simulate the term ending: backdate with the rule briefly off, then close normally.
+  await db.exec("alter table public.staking_positions disable trigger staking_position_rules; update public.staking_positions set matures_at = now() - interval '1 day'; alter table public.staking_positions enable trigger staking_position_rules");
+  await db.exec("update public.staking_positions set status = 'completed'");
+});
+await test('admin actions check the role', async () => {
+  await denied(as(alice, `select public.admin_set_account_status('${bob}', 'restricted')`, 'aal2'));
+  await as(boss, `select public.admin_set_account_status('${alice}', 'restricted')`, 'aal2');
+  await denied(as(boss, `select public.admin_set_account_status('${boss}', 'restricted')`, 'aal2'));
+  await as(boss, "select public.admin_set_site_notice('Hello')", 'aal2');
+  assert.equal((await as(null, 'select public.get_site_notice() as m')).rows[0].m, 'Hello');
+});
 console.log(`${n} database tests passed`);

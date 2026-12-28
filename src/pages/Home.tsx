@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Cards, Reveal } from '../components/ui';
+import { GoldMarket, TradeButton } from '../components/Market';
 
 const CoinScene = lazy(() => import('../components/Coin'));
 const flatCoin = <div className="flat-coin">AURG</div>;
@@ -27,6 +28,9 @@ export default function Home() {
           </motion.div>
           <div className="coin-box"><Fallback><Suspense fallback={flatCoin}><CoinScene /></Suspense></Fallback></div>
         </div>
+      </section>
+      <section className="wrap section">
+        <Reveal><h2>Live gold price</h2><GoldMarket /><div className="row"><TradeButton kind="Buy" /><TradeButton kind="Sell" ghost /></div></Reveal>
       </section>
       <section className="wrap section">
         <Reveal><p className="eyebrow">The proposed model</p><h2>Gold first. Tokens second.</h2></Reveal>

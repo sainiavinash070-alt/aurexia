@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { supabase } from '../lib/supabase';
 
-const main: [string, string][] = [['/about', 'About'], ['/token', 'AURG Token'], ['/tokenization', 'Tokenization'], ['/vault', 'Gold Vault'], ['/security', 'Security'], ['/faq', 'FAQ']];
+const main: [string, string][] = [['/about', 'About'], ['/token', 'AURG Token'], ['/tokenization', 'Tokenization'], ['/price', 'Gold Price'], ['/staking', 'Staking'], ['/security', 'Security'], ['/faq', 'FAQ']];
 const groups: [string, [string, string][]][] = [
   ['Company', [['/about', 'About AUREXIA'], ['/contact', 'Contact'], ['/faq', 'FAQ'], ['/security', 'Security'], ['/compliance', 'Compliance']]],
   ['Gold', [['/token', 'AURG Gold Token'], ['/tokenization', 'Tokenization'], ['/vault', 'Gold Vault'], ['/reserves', 'Gold Reserves'], ['/price', 'Gold Price']]],
@@ -14,10 +15,18 @@ export default function Layout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const { session } = useAuth();
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    // Stays empty until the phase 2 database file has been run.
+    const load = () => void supabase?.rpc('get_site_notice').then(({ data }) => setAnnouncement(typeof data === 'string' ? data : ''));
+    load(); window.addEventListener('site-notice', load);
+    return () => window.removeEventListener('site-notice', load);
+  }, []);
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
   return (
     <>
       <div className="notice">In development — AURG is not on sale, and no gold backing, licence or investment offer exists today.</div>
+      {announcement && <div className="notice announce">{announcement}</div>}
       <nav className="nav">
         <div className="wrap nav-in">
           <Link to="/" className="logo"><span>A</span>AUREXIA</Link>

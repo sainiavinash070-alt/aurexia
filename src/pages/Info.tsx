@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Badge, Cards, Page, Reveal } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { GoldMarket, TradeButton, usePlans, type Kind } from '../components/Market';
 
 export const About = () => (
   <Page title="About AUREXIA" eyebrow="Company" lead="A proposed Dubai-based gold tokenization and digital wealth platform, currently being built.">
@@ -34,21 +35,35 @@ export const Reserves = () => (
   </Page>
 );
 export const Price = () => (
-  <Page title="Gold Price" eyebrow="Market data" lead="No authorised price provider is connected, so no price is shown. Please do not rely on this site for gold prices." status="NOT CONFIGURED">
-    <table><tbody>{['AED', 'USD', 'EUR', 'GBP'].map((x) => <tr key={x}><th>{x} per gram</th><td>—</td></tr>)}</tbody></table>
+  <Page title="Gold Price" eyebrow="Market data" lead="Indicative international gold price in UAE dirhams. You cannot trade at this price on this site.">
+    <GoldMarket />
   </Page>
 );
-const off = (title: string, lead: string, items: [string, string][]) => () => (
-  <Page title={title} eyebrow="Platform" lead={lead} status="PENDING ACTIVATION"><h2>Planned flow</h2><Cards items={items} /><AccountCta /></Page>
+const off = (title: string, lead: string, items: [string, string][], actions: Kind[] = []) => () => (
+  <Page title={title} eyebrow="Platform" lead={lead} status="PENDING ACTIVATION">
+    {actions.length > 0 && <><div className="row">{actions.map((k, i) => <TradeButton key={k} kind={k} ghost={i > 0} />)}</div><GoldMarket /></>}
+    <h2>Planned flow</h2><Cards items={items} /><AccountCta />
+  </Page>
 );
 function AccountCta() {
   const { session } = useAuth();
   return <p className="row">{session ? <Link className="btn ghost" to="/dashboard">Open dashboard</Link> : <Link className="btn ghost" to="/register">Create an account</Link>}</p>;
 }
-export const Buy = off('Buy Gold', 'Buying is not available. No payment can be made on this site.', [['1. Quote', 'Choose currency and amount; see price, fees and gold quantity.'], ['2. Pay', 'Pay through an authorised provider, confirmed only by the provider to our server.'], ['3. Issue', 'AURG issued only after payment, custody and issuance checks pass.']]);
-export const Sell = off('Sell Gold', 'Selling is not available. No tokens have been issued.', [['1. Quote', 'Choose an AURG quantity; see price and fees.'], ['2. Settle', 'Balance is checked and tokens retired under approved procedures.'], ['3. Payout', 'Payment through an authorised provider, tracked to completion.']]);
-export const Staking = off('Gold Staking', 'Staking is disabled. No rates or returns are offered or promised. It needs legal approval and a documented source of reward funding.', [['Approved plans', 'Lock period, limits and rates published only after approval.'], ['Funded rewards', 'Rewards would never be paid from new customer deposits.'], ['Clear terms', 'Maturity and early-withdrawal rules stated before anyone commits.']]);
-export const Wallet = off('Global Wallet', 'The wallet is not active. There are no wallet addresses to send funds to.', [['Receive and send', 'Address, QR code and transfers once wallet infrastructure is approved.'], ['Track', 'Transaction hash and confirmation status from the blockchain.'], ['Key safety', 'Private keys are never stored in the website.']]);
+export const Buy = off('Buy Gold', 'Buying is not available. No payment can be made on this site.', [['1. Quote', 'Choose currency and amount; see price, fees and gold quantity.'], ['2. Pay', 'Pay through an authorised provider, confirmed only by the provider to our server.'], ['3. Issue', 'AURG issued only after payment, custody and issuance checks pass.']], ['Buy']);
+export const Sell = off('Sell Gold', 'Selling is not available. No tokens have been issued.', [['1. Quote', 'Choose an AURG quantity; see price and fees.'], ['2. Settle', 'Balance is checked and tokens retired under approved procedures.'], ['3. Payout', 'Payment through an authorised provider, tracked to completion.']], ['Sell']);
+export function Staking() {
+  const { plans } = usePlans();
+  return (
+    <Page title="Gold Staking" eyebrow="Platform" lead="Staking is not open. No stakes are accepted and no rewards are paid or guaranteed." status="PENDING ACTIVATION">
+      <div className="row"><TradeButton kind="Stake" /></div>
+      <h2>Plans</h2>
+      {plans?.length ? <div className="grid">{plans.map((p) => <article className="card" key={p.id}><h3>{p.name}</h3><p className="big">{p.reward_rate}% <span className="fine">a year, not guaranteed</span></p><p>Locked for {p.lock_days} days · {p.min_grams}–{p.max_grams} g</p></article>)}</div> : <p className="muted">{plans ? 'No plans have been published.' : 'Loading…'}</p>}
+      <Cards items={[['Price recorded', 'The gold price at the moment of staking is saved with the stake.'], ['Locked term', 'No exit before the chosen number of days ends. The terms cannot be changed afterwards.'], ['Funded rewards', 'Rewards would never be paid from new customer deposits.']]} />
+      <AccountCta />
+    </Page>
+  );
+}
+export const Wallet = off('Global Wallet', 'The wallet is not active. There are no wallet addresses to send funds to.', [['Receive and send', 'Address, QR code and transfers once wallet infrastructure is approved.'], ['Track', 'Transaction hash and confirmation status from the blockchain.'], ['Key safety', 'Private keys are never stored in the website.']], ['Deposit', 'Buy', 'Withdraw']);
 export const Portfolio = off('Portfolio', 'Portfolio tracking will show only real records from your account.', [['Balances', 'Available and locked gold.'], ['History', 'Purchases, sales and transfers.'], ['Performance', 'Calculated from authorised price data.']]);
 export const Explorer = () => (
   <Page title="Token Explorer" eyebrow="On-chain records" lead="There is no AURG contract, so there are no transactions, holders or supply to show." status="NOT CONFIGURED">
