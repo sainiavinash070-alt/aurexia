@@ -25,7 +25,7 @@ export default function Layout() {
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
   return (
     <>
-      <div className="notice">In development — AURG is not on sale, and no gold backing, licence or investment offer exists today.</div>
+      <div className="notice">Pre-launch — trading, staking and withdrawals are not open yet. No investment is being offered.</div>
       {announcement && <div className="notice announce">{announcement}</div>}
       <nav className="nav">
         <div className="wrap nav-in">
@@ -41,10 +41,10 @@ export default function Layout() {
       <main><Outlet /></main>
       <footer>
         <div className="wrap foot">
-          <div><p className="logo"><span>A</span>AUREXIA</p><p>The Future of Digital Gold &amp; Wealth.</p><p className="muted">Proposed primary market: Dubai, UAE. Other countries only where regulators approve.</p></div>
+          <div><p className="logo"><span>A</span>AUREXIA</p><p>The Future of Digital Gold &amp; Wealth.</p></div>
           {groups.map(([h, ls]) => <div key={h}><h4>{h}</h4>{ls.map(([to, l]) => <Link key={to} to={to}>{l}</Link>)}</div>)}
         </div>
-        <p className="wrap muted fine">Website imagery and the 3D coin are illustrations. They do not show real AUREXIA gold, vaults or premises. © AUREXIA.</p>
+        <p className="wrap muted fine">Images are for illustration only. © AUREXIA.</p>
       </footer>
     </>
   );

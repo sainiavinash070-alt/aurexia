@@ -18,14 +18,13 @@ img{max-width:100%;border-radius:14px;display:block}
 .btn{display:inline-block;border:1px solid var(--gold);background:linear-gradient(120deg,#b98f2b,#f1d98d,#b98f2b);color:#161106!important;font:600 .95rem Inter,sans-serif;padding:12px 24px;border-radius:999px;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--champ)!important}.btn.small{padding:8px 16px;font-size:.85rem}.btn:disabled{opacity:.4;cursor:not-allowed}
 .row{display:flex;gap:14px;flex-wrap:wrap;margin:22px 0}
-.hero{background-size:cover;background-position:center;min-height:86vh;display:flex;align-items:center}
+.hero{background:radial-gradient(ellipse 55% 65% at 76% 45%,#4a37105c,transparent 70%),radial-gradient(ellipse 80% 40% at 50% 100%,#2a20093d,transparent);min-height:86vh;display:flex;align-items:center}
 .hero-in{display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:center;padding:50px 0}
 .coin-box{height:min(520px,45vw);min-width:0;filter:drop-shadow(0 30px 45px #000c)}
 .flat-coin{width:min(300px,70vw);aspect-ratio:1;border-radius:50%;margin:auto;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff0bd,#c99b2e 55%,#6e5013);border:10px double #7a5a16;font:600 3.5rem 'Cormorant Garamond',serif;color:#4a3507}
 .eyebrow{color:var(--gold);text-transform:uppercase;letter-spacing:.22em;font-size:.75rem;margin:0 0 12px}
 .lead{font-size:1.1rem;max-width:640px;color:#d3ccbd}
-.badge{display:inline-block;border:1px solid #b05c4a;color:#f0b3a5;border-radius:6px;padding:2px 9px;font-size:.68rem;font-weight:600;letter-spacing:.1em;white-space:nowrap}
-.badge.pending{border-color:#8d7326;color:#ecd27d}
+.badge{display:inline-block;border:1px solid #8d7326;color:#ecd27d;text-transform:uppercase;border-radius:6px;padding:2px 9px;font-size:.68rem;font-weight:600;letter-spacing:.1em;white-space:nowrap}
 .section{padding:56px 0}
 .page-head{padding:64px 0 36px;border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 80% 0%,#3b2c0c80,transparent 60%)}
 .body{padding:38px 0 80px;min-height:35vh}.body h2:first-child{margin-top:0}

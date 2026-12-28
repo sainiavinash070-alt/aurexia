@@ -3,7 +3,7 @@ import { STAFF_ROLES, type StaffRole } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const explain = (m: string) => (/could not find the function|schema cache/i.test(m) ? 'Not set up yet: run the phase 2 database file in Supabase first.' : m);
+const explain = (m: string) => (/could not find the function|schema cache/i.test(m) ? 'This is not available yet. The latest database update needs to be applied.' : m);
 
 function useList(table: string, columns: string) {
   const [rows, setRows] = useState<Row[]>();
@@ -49,11 +49,11 @@ export function StakingPlans() {
         {field('name', 'Plan name', 'text')}
         {field('lock_days', 'Lock days (no exit before this)')}
         {field('reward_rate', 'Reward percentage (% a year)', 'number', false)}
-        {field('min_grams', 'Minimum grams')}
-        {field('max_grams', 'Maximum grams')}
+        {field('min_grams', 'Smallest purchase that can be staked (grams)')}
+        {field('max_grams', 'Largest purchase that can be staked (grams)')}
         {field('legal_approval_reference', 'Legal approval reference (needed to switch on)', 'text', false)}
         <label className="check"><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} /> Show this plan to visitors (ON)</label>
-        <p className="muted fine">Turn on only with real legal approval. Taking stakes and paying rewards stays off either way. Changes never alter a stake already opened.</p>
+        <p className="muted fine">Customers can stake only gold they have bought, one whole purchase at a time. Turn on only with real legal approval. Staking and rewards stay closed either way. Changes never alter a stake already opened.</p>
         <button className="btn small" disabled={busy}>{f.id ? 'Save changes' : 'Create plan'}</button> {f.id && <button type="button" className="btn ghost small" onClick={() => setF(emptyPlan)}>Cancel</button>}
         {note}
       </form>

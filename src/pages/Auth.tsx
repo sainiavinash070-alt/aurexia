@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Badge, Page } from '../components/ui';
+import { Page } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { siteUrl, supabase } from '../lib/supabase';
 
@@ -20,7 +20,7 @@ function AuthForm({ title, submit, onSubmit, children, footer }: { title: string
   return (
     <Page title={title} eyebrow="Account">
       <form className="card form" onSubmit={handle}>
-        {!supabase && <div className="draft"><Badge>NOT CONFIGURED</Badge> Accounts are not switched on yet. Nothing you type here is sent or saved.</div>}
+        {!supabase && <div className="draft">Accounts are not available right now.</div>}
         <fieldset disabled={!supabase || busy}>{children}<button className="btn" type="submit">{busy ? 'Please wait…' : submit}</button></fieldset>
         {msg.error && <p className="error" role="alert">{msg.error}</p>}
         {msg.ok && <p className="ok" role="status">{msg.ok}</p>}
@@ -67,7 +67,7 @@ function MfaChallenge() {
 export function Register() {
   const nav = useNavigate();
   return (
-    <AuthForm title="Registration" submit="Create account" footer={<p>Mobile-number sign-up: <Badge>NOT CONFIGURED</Badge><br />Already registered? <Link to="/login">Sign in</Link></p>}
+    <AuthForm title="Registration" submit="Create account" footer={<p>Already registered? <Link to="/login">Sign in</Link></p>}
       onSubmit={async (f) => {
         const { data, error } = await supabase!.auth.signUp({ email: f.email, password: f.password, options: { data: { full_name: f.full_name }, emailRedirectTo: siteUrl('login') } });
         if (error) return { error: error.message };
@@ -77,7 +77,7 @@ export function Register() {
       <Field label="Full name" name="full_name" maxLength={120} autoComplete="name" />
       <Field label="Email" name="email" type="email" autoComplete="email" />
       {password}
-      <label className="check"><input type="checkbox" required /> I have read the draft <Link to="/terms">Terms</Link>, <Link to="/privacy">Privacy Policy</Link> and <Link to="/risk">Risk Disclosure</Link>. An account gives me no tokens or gold.</label>
+      <label className="check"><input type="checkbox" required /> I have read the <Link to="/terms">Terms</Link>, <Link to="/privacy">Privacy Policy</Link> and <Link to="/risk">Risk Disclosure</Link>. An account gives me no tokens or gold.</label>
     </AuthForm>
   );
 }
@@ -102,7 +102,7 @@ export function Reset() {
 export function Contact() {
   const { session } = useAuth();
   if (!session) return (
-    <Page title="Contact" eyebrow="Support" lead="Official contact details have not been published yet." status="NOT CONFIGURED">
+    <Page title="Contact" eyebrow="Support" lead="Sign in to send us a message.">
       {supabase && <p>Registered users can <Link to="/login">sign in</Link> to send a support message.</p>}
     </Page>
   );

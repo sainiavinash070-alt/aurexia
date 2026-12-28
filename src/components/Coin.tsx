@@ -41,7 +41,7 @@ function faceTexture(back: boolean) {
     x.font = '700 250px Georgia, serif'; x.fillText('A', 0, 10);
     x.lineWidth = 10; x.beginPath(); x.moveTo(-170, 170); x.lineTo(170, 170); x.stroke();
   } else {
-    arc('AUREXIA', -Math.PI / 2, false); arc('CONCEPT DESIGN', Math.PI / 2, true);
+    arc('AUREXIA', -Math.PI / 2, false); arc('DIGITAL GOLD', Math.PI / 2, true);
     x.font = '700 172px Georgia, serif'; x.fillText('AURG', 0, 0);
     x.font = '600 40px Georgia, serif'; x.fillText('✦  ✦  ✦', 0, 140); x.fillText('✦', 0, -150);
   }
@@ -88,7 +88,7 @@ function Coin({ still }: { still: boolean }) {
 export default function CoinScene() {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return (
-    <Canvas camera={{ position: [0, 0, 6.4], fov: 40 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }} aria-label="3D concept rendering of the AURG coin">
+    <Canvas camera={{ position: [0, 0, 6.4], fov: 40 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }} aria-label="AURG coin">
       <Studio />
       <directionalLight position={[4, 5, 6]} intensity={1.6} color="#fff1cf" />
       <pointLight position={[-5, -2, 3]} intensity={25} color="#d99a2b" />

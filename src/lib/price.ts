@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 // Indicative market price from gold-api.com (free, commercial use permitted by its terms).
 // History from the CC0 fawazahmed0/currency-api daily files. Neither is a dealing price.
 const OZ = 31.1034768; // grams per troy ounce
-export const AED_PER_USD = 3.6725; // UAE Central Bank peg
+export const AED_PER_USD = 3.6725; // fixed peg
 export type Point = { t: number; v: number }; // v = AED per gram
 export type Live = { status: 'loading' | 'ok' | 'unavailable'; price?: number; usdOz?: number; at?: number; points: Point[] };
 
@@ -62,4 +62,4 @@ export function useHistory(days: number) {
   return s?.days === days ? s.points : undefined;
 }
 
-export const aed = (n: number) => `AED ${n.toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const aed = (n: number) => `AED ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

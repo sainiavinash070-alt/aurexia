@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Badge, Page } from '../components/ui';
+import { Page } from '../components/ui';
 import { STAFF_ROLES, useAuth, type StaffRole } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { Customers, SiteNotice, Staff, StakingPlans, Tickets } from '../components/AdminTools';
 import Invest from '../components/Invest';
+import MyGold from '../components/MyGold';
 import { GoldMarket, TradeButton } from '../components/Market';
 
 type Row = Record<string, unknown>;
@@ -24,7 +25,7 @@ function Table({ title, table, columns, limit }: { title: string; table: string;
   return (
     <section className="card">
       <h3>{title}</h3>
-      {error ? <p className="error">Could not load: {error}</p> : !rows ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No records.</p> : (
+      {error ? <p className="error">Could not load right now.</p> : !rows ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No records.</p> : (
         <div className="scroll"><table><thead><tr>{cols.map((c) => <th key={c}>{c.replace(/_/g, ' ')}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}>{typeof r[c] === 'object' && r[c] ? JSON.stringify(r[c]) : String(r[c] ?? '—')}</td>)}</tr>)}</tbody></table></div>
       )}
@@ -34,7 +35,7 @@ function Table({ title, table, columns, limit }: { title: string; table: string;
 
 function Guard({ title, children }: { title: string; children: (userId: string) => React.ReactNode }) {
   const { loading, session, needsMfa } = useAuth();
-  if (!supabase) return <Page title={title} lead="Accounts are not switched on yet, so this area is closed." status="NOT CONFIGURED"><Link className="btn" to="/">Go home</Link></Page>;
+  if (!supabase) return <Page title={title} lead="Accounts are not available right now."><Link className="btn" to="/">Go home</Link></Page>;
   if (loading) return <Page title={title}><p>Loading…</p></Page>;
   if (!session || needsMfa) return <Navigate to="/login" replace />;
   return <>{children(session.user.id)}</>;
@@ -84,21 +85,18 @@ function CustomerHome({ userId }: { userId: string }) {
       {profile === null && <p className="error">Your profile could not be loaded. Please contact support.</p>}
       {profile && profile.account_status !== 'active' && <div className="draft">Your account is restricted.</div>}
       {staff && <p><Link className="btn ghost small" to="/master-admin">Open Master Admin</Link></p>}
-      <div className="grid stats">
-        {['Portfolio value', 'AURG balance', 'Available gold', 'Locked gold', 'Total purchases', 'Total sales', 'Staking positions', 'Eligible rewards', 'Portfolio performance'].map((s) => <div className="card" key={s}><p className="muted">{s}</p><p className="big">—</p><Badge>PENDING ACTIVATION</Badge></div>)}
-      </div>
+      <MyGold userId={userId} />
       <h2>Wallet</h2>
       <section className="card">
-        <p className="muted">Wallet balance</p><p className="big">—</p><Badge>PENDING ACTIVATION</Badge>
-        <div className="row">{(['Deposit', 'Buy', 'Sell', 'Withdraw', 'Stake'] as const).map((k) => <TradeButton key={k} kind={k} ghost={k !== 'Buy'} />)}{['Transfer', 'Receive', 'Redeem'].map((a) => <button key={a} className="btn ghost small" disabled title="Pending activation">{a}</button>)}</div>
-        <p className="muted">You can see the live price and a quote. No money or gold can move until activation.</p>
+        <div className="row">{(['Deposit', 'Buy', 'Sell', 'Withdraw'] as const).map((k) => <TradeButton key={k} kind={k} ghost={k !== 'Buy'} />)}{['Transfer', 'Receive', 'Redeem'].map((a) => <button key={a} className="btn ghost small" disabled>{a}</button>)}</div>
+        <p className="muted">Money and gold movements are not open yet.</p>
       </section>
       <GoldMarket />
       <Invest userId={userId} />
       <Table title="Staking positions" table="staking_positions" columns="created_at,grams,matures_at,status" />
       <Table title="Transaction history" table="token_transactions" columns="created_at,kind,grams,status" />
-      <Table title="Buy orders (including pending)" table="buy_orders" columns="created_at,grams,currency,status" />
-      <Table title="Sell orders (including pending)" table="sell_orders" columns="created_at,grams,currency,status" />
+      <Table title="Purchases" table="buy_orders" columns="created_at,grams,price_aed_per_gram,status" />
+      <Table title="Sales" table="sell_orders" columns="created_at,grams,currency,status" />
       <Table title="Your support messages" table="support_tickets" columns="created_at,subject,status" />
       <Security />
     </Page>
@@ -118,16 +116,16 @@ const sup: StaffRole[] = [...ops, 'customer_support'];
 const modules: Module[] = [
   { name: 'Customer Management', roles: all, table: 'profiles', columns: 'created_at,full_name,account_status' },
   { name: 'Staking Plans', roles: ['super_admin', 'finance_admin'], table: 'staking_plans', columns: 'created_at,name,lock_days,enabled' },
+  { name: 'Staking Positions', roles: ['super_admin', 'finance_admin'], table: 'staking_positions', columns: 'created_at,user_id,buy_order_id,grams,stake_price_aed_per_gram,matures_at,status' },
   { name: 'KYC Management', roles: kyc, table: 'kyc_records', columns: 'created_at,user_id,status,provider' },
   { name: 'Support Tickets', roles: sup, table: 'support_tickets', columns: 'created_at,subject,message,status' },
   { name: 'Staff & Permissions', roles: sa, table: 'user_roles', columns: 'created_at,user_id,role' },
   { name: 'Audit Logs', roles: comp, table: 'audit_logs', columns: 'created_at,actor_id,action,target' },
-  { name: 'System Settings', roles: sa, table: 'system_settings', columns: 'created_at,key,value' },
   { name: 'Gold Inventory', roles: [...fin, 'operations_manager'], table: 'gold_assets', columns: 'created_at,serial_number,weight_grams,purity,status' },
   { name: 'Vault Management', roles: [...fin, 'operations_manager'], table: 'vaults', columns: 'created_at,name,custodian,location' },
   { name: 'Reserve Verification', roles: [...fin, 'compliance_officer'], table: 'reserve_audits', columns: 'created_at,audit_date,auditor,verified_grams' },
   { name: 'Token Management', roles: fin, table: 'token_transactions', columns: 'created_at,kind,grams,status' },
-  { name: 'Buy Orders', roles: fin, table: 'buy_orders', columns: 'created_at,user_id,grams,status' },
+  { name: 'Buy Orders', roles: fin, table: 'buy_orders', columns: 'created_at,user_id,grams,price_aed_per_gram,status' },
   { name: 'Sell Orders', roles: fin, table: 'sell_orders', columns: 'created_at,user_id,grams,status' },
   { name: 'Wallet Management', roles: fin, table: 'wallets', columns: 'created_at,user_id,address' },
   { name: 'Payment Management', roles: fin, table: 'payment_transactions', columns: 'created_at,provider,amount,currency,status' },
@@ -136,7 +134,6 @@ const modules: Module[] = [
   { name: 'Physical Redemption', roles: ops, table: 'redemption_requests', columns: 'created_at,user_id,grams,status' },
   { name: 'Notifications', roles: sup, table: 'notifications', columns: 'created_at,user_id,title' },
   { name: 'Website CMS', roles: sa },
-  ...(['AML Management', 'Mint Approval', 'Burn Approval', 'Withdrawals', 'Blockchain Monitoring', 'Reports', 'Analytics'].map((name) => ({ name, roles: all }))),
 ];
 
 function AdminHome({ userId }: { userId: string }) {
@@ -158,7 +155,6 @@ function AdminHome({ userId }: { userId: string }) {
     <Page title="Master Admin" eyebrow={roles.join(', ').replace(/_/g, ' ')}>
       <div className="grid stats">
         <div className="card"><p className="muted">Registered accounts</p><p className="big">{customers ?? '—'}</p></div>
-        {['Verified customers', 'Pending KYC', 'Total AURG supply', 'Verified gold backing', 'Reserve coverage', 'Active staking', 'Reward liabilities', 'Buy orders', 'Sell orders', 'Withdrawals', 'Redemptions', 'Settlements', 'Compliance alerts'].map((s) => <div className="card" key={s}><p className="muted">{s}</p><p className="big">—</p><Badge>PENDING ACTIVATION</Badge></div>)}
       </div>
       <div className="admin">
         <div className="side">{visible.map((m) => <button key={m.name} className={m.name === mod.name ? 'on' : ''} onClick={() => setActive(m.name)}>{m.name}</button>)}</div>
@@ -167,8 +163,8 @@ function AdminHome({ userId }: { userId: string }) {
           : mod.name === 'Support Tickets' ? <Tickets />
           : mod.name === 'Staff & Permissions' ? <Staff me={userId} />
           : mod.name === 'Website CMS' ? <SiteNotice />
-          : mod.table ? <><Table key={mod.table} title={mod.name} table={mod.table} columns={mod.columns!} limit={100} /><p className="muted">Read-only in this version.</p></>
-          : <section className="card"><h3>{mod.name}</h3><Badge>NOT BUILT YET</Badge></section>}</div>
+          : mod.table ? <><Table key={mod.table} title={mod.name} table={mod.table} columns={mod.columns!} limit={100} /><p className="muted">View only.</p></>
+          : null}</div>
       </div>
     </Page>
   );

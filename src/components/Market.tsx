@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { AED_PER_USD, aed, useGoldPrice, useHistory, type Point } from '../lib/price';
+import { useAuth } from '../lib/auth';
+import { usePortfolio } from '../lib/holdings';
 import { supabase } from '../lib/supabase';
 import { Badge } from './ui';
 
@@ -33,7 +35,7 @@ export function Chart({ points, format, time }: { points: Point[]; format: (v: n
   );
 }
 
-const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Dubai' }) + ' Dubai';
+const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB');
 const date = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 export function GoldMarket() {
@@ -46,11 +48,11 @@ export function GoldMarket() {
     <div className="card market">
       <p className="eyebrow">Gold 999.9 · indicative market price per gram</p>
       <p className="price" aria-live="polite">{live.price ? aed(live.price) : live.status === 'loading' ? 'Loading…' : 'Price unavailable'}</p>
-      {live.at && <p className="muted fine">{stale ? 'Market closed or feed delayed. Last price' : 'Updated'} {date(live.at)}, {clock(live.at)} · US$ {live.usdOz!.toFixed(2)} per troy ounce × {AED_PER_USD} AED</p>}
+      {live.at && <p className="muted fine">{stale ? 'Market closed or delayed. Last price' : 'Updated'} {date(live.at)}, {clock(live.at)} · converted from US$ at {AED_PER_USD}</p>}
       <div className="tabs">{([[0, 'Live'], [30, '30 days'], [90, '90 days']] as const).map(([d, l]) => <button key={d} className={days === d ? 'on' : ''} onClick={() => setDays(d)}>{l}</button>)}</div>
       {points && points.length > 1 ? <Chart points={points} format={aed} time={days ? date : clock} />
         : <p className="muted chart-wait">{!days ? (live.status === 'unavailable' ? 'No live data right now.' : 'The live graph draws as new prices arrive (checked every 30 seconds).') : points ? 'Price history is unavailable right now.' : 'Loading history…'}</p>}
-      <p className="muted fine">Source: <a href="https://gold-api.com" target="_blank" rel="noreferrer">gold-api.com</a> (live), <a href="https://github.com/fawazahmed0/exchange-api" target="_blank" rel="noreferrer">exchange-api</a> (daily history). For information only. Not an AUREXIA buying or selling price.</p>
+      <p className="muted fine">Source: gold-api.com · history: exchange-api. Market price for information, not an AUREXIA dealing price.</p>
     </div>
   );
 }
@@ -65,33 +67,56 @@ export function usePlans() {
 }
 
 export type Kind = 'Buy' | 'Sell' | 'Deposit' | 'Withdraw' | 'Stake';
-function TradeForm({ kind }: { kind: Kind }) {
-  const { price } = useGoldPrice();
+function StakeChoice({ holdingId }: { holdingId?: string }) {
+  const { session } = useAuth();
+  const { data, error } = usePortfolio(session?.user.id);
   const { plans } = usePlans();
-  const [value, setValue] = useState('');
+  const [chosen, setChosen] = useState(holdingId ?? '');
   const [planId, setPlanId] = useState('');
-  const inGrams = kind === 'Sell' || kind === 'Stake';
+  if (!session) return <p className="quote">Log in to see your gold. Only gold you have bought here can be staked.</p>;
+  if (error) return <p className="error">Your holdings could not be loaded right now.</p>;
+  if (!data || !plans) return <p className="muted">Loading…</p>;
+  const open = data.holdings.filter((h) => !h.stakedUntil);
+  const holding = open.find((h) => h.id === chosen) ?? open[0];
+  if (!holding) return <p className="quote">You have no gold available to stake. Only gold you have bought here can be staked.</p>;
+  const fits = plans.filter((p) => holding.grams >= p.min_grams && holding.grams <= p.max_grams);
+  const plan = fits.find((p) => p.id === planId) ?? fits[0];
+  return (
+    <>
+      <label>Your purchase<select value={holding.id} onChange={(e) => setChosen(e.target.value)}>{open.map((h) => <option key={h.id} value={h.id}>{h.grams} g · bought {date(h.at)}</option>)}</select></label>
+      <p>Price recorded at purchase: <strong>{aed(holding.price)}</strong> per gram. The whole purchase of {holding.grams} g is staked.</p>
+      {plan ? (
+        <>
+          <label>Plan<select value={plan.id} onChange={(e) => setPlanId(e.target.value)}>{fits.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.lock_days} days</option>)}</select></label>
+          <p>Locked for <strong>{plan.lock_days} days</strong> (until {date(Date.now() + plan.lock_days * 864e5)} if started today). No exit before then. Reward {plan.reward_rate}% a year, not guaranteed.</p>
+        </>
+      ) : <p className="muted">No staking plan is available for this purchase.</p>}
+    </>
+  );
+}
+
+function TradeForm({ kind, holdingId }: { kind: Kind; holdingId?: string }) {
+  const { price } = useGoldPrice();
+  const [value, setValue] = useState('');
+  const inGrams = kind === 'Sell';
   const n = Number(value) > 0 ? Number(value) : 0;
-  const plan = plans?.find((p) => p.id === planId) ?? plans?.[0];
   return (
     <>
       <GoldMarket />
-      {kind === 'Stake' && (plan ? (
+      {kind === 'Stake' ? <StakeChoice holdingId={holdingId} /> : (
         <>
-          <label>Plan<select value={plan.id} onChange={(e) => setPlanId(e.target.value)}>{plans!.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.lock_days} days</option>)}</select></label>
-          <p>Locked for <strong>{plan.lock_days} days</strong> (until {date(Date.now() + plan.lock_days * 864e5)} if started today). No exit before then. Reward rate {plan.reward_rate}% a year, not guaranteed. Limits {plan.min_grams}–{plan.max_grams} g.</p>
+          <label>{inGrams ? 'Gold (grams)' : 'Amount (AED)'}<input type="number" min="0" step="any" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></label>
+          <p className="quote">{!price ? 'No estimate without a live price.' : !n ? 'Enter an amount to see the estimate.' : inGrams ? <>{n} g ≈ <strong>{aed(n * price)}</strong></> : <>{aed(n)} ≈ <strong>{(n / price).toFixed(4)} g</strong> of gold</>}</p>
+          <p className="muted fine">Estimate before fees.{kind === 'Buy' && ' The live price at the moment of purchase is recorded with your gold.'}</p>
         </>
-      ) : <p className="muted">{plans ? 'No staking plan is open. Once staking starts, the price at that moment is recorded and there is no exit before the plan’s days end.' : 'Loading plans…'}</p>)}
-      <label>{inGrams ? 'Gold (grams)' : 'Amount (AED)'}<input type="number" min="0" step="any" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></label>
-      <p className="quote">{!price ? 'No quote without a live price.' : !n ? 'Enter a number to see an indicative value.' : inGrams ? <>{n} g ≈ <strong>{aed(n * price)}</strong></> : <>{aed(n)} ≈ <strong>{(n / price).toFixed(4)} g</strong> of gold</>}</p>
-      <p className="muted fine">Indicative only, before any fees or spread.</p>
-      <div className="draft"><Badge>PENDING ACTIVATION</Badge> <span>{kind} is not open yet. Nothing is charged, saved or reserved. Please do not send money to anyone for AUREXIA.</span></div>
+      )}
+      <div className="draft"><Badge>Not yet open</Badge> <span>{kind} is not available yet. Nothing is charged or saved. Please do not send money to anyone for AUREXIA.</span></div>
       <button className="btn" disabled>Confirm {kind.toLowerCase()}</button>
     </>
   );
 }
 
-export function TradeButton({ kind, ghost }: { kind: Kind; ghost?: boolean }) {
+export function TradeButton({ kind, ghost, holdingId }: { kind: Kind; ghost?: boolean; holdingId?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (open) ref.current?.showModal(); }, [open]);
@@ -102,7 +127,7 @@ export function TradeButton({ kind, ghost }: { kind: Kind; ghost?: boolean }) {
       {open && (
         <dialog ref={ref} className="modal" aria-label={title} onClose={() => setOpen(false)}>
           <div className="modal-head"><h3>{title}</h3><button className="burger-x" aria-label="Close" onClick={() => ref.current?.close()}>✕</button></div>
-          <TradeForm kind={kind} />
+          <TradeForm kind={kind} holdingId={holdingId} />
         </dialog>
       )}
     </>

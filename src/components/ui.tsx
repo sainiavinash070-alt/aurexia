@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
 import { useEffect, type ReactNode } from 'react';
 
-export type State = 'NOT CONFIGURED' | 'PENDING ACTIVATION' | 'NOT BUILT YET';
-export const Badge = ({ children }: { children: string }) => <span className={`badge ${children === 'PENDING ACTIVATION' ? 'pending' : ''}`}>{children}</span>;
+export type State = 'Not yet open' | 'Pending';
+export const Badge = ({ children }: { children: string }) => <span className="badge">{children}</span>;
 
 export const Reveal = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
   <motion.div className={className} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.15 }} transition={{ duration: 0.6 }}>{children}</motion.div>

@@ -21,7 +21,7 @@ const [alice, bob, boss] = ['a', 'b', 'c'].map((c) => `${c.repeat(8)}-0000-4000-
 for (const [id, meta] of [[alice, { full_name: 'Test A', role: 'super_admin' }], [bob, { full_name: 'Test B' }], [boss, { full_name: 'Test C' }]])
   await db.query('insert into auth.users (id, raw_user_meta_data) values ($1, $2)', [id, meta]);
 await db.query("insert into public.user_roles (user_id, role) values ($1, 'super_admin')", [boss]);
-await db.query("insert into public.buy_orders (user_id, grams, currency, total_amount, idempotency_key) values ($1, 1, 'AED', 1, 'k1')", [bob]);
+await db.query("insert into public.buy_orders (user_id, grams, currency, total_amount, idempotency_key, price_aed_per_gram) values ($1, 1, 'AED', 1, 'k1', 400)", [bob]);
 
 async function as(user, sql, aal = 'aal1') {
   await db.exec(`set role ${user ? 'authenticated' : 'anon'}`);
@@ -112,10 +112,28 @@ await test('only finance staff with a second factor can save plans; switching on
 await test('a customer cannot open a stake from the browser', async () => {
   await denied(as(alice, `insert into public.staking_positions (user_id, plan_id, grams, matures_at, stake_price_aed_per_gram) values ('${alice}', '${plan}', 5, now(), 400)`));
 });
-await test('lock rule: no early exit and fixed terms, even for server code', async () => {
-  await db.query('insert into public.staking_positions (user_id, plan_id, grams, stake_price_aed_per_gram, matures_at) values ($1, $2, 5, 400, now())', [alice, plan]);
-  const r = (await db.query("select lock_days, reward_rate, matures_at > now() + interval '89 days' as locked from public.staking_positions")).rows[0];
-  assert.equal(r.lock_days, 90); assert.equal(Number(r.reward_rate), 6); assert.ok(r.locked);
+const buy = async (user, key, status = 'settled', grams = 5) => (await db.query(
+  `insert into public.buy_orders (user_id, grams, currency, total_amount, idempotency_key, status, price_aed_per_gram) values ($1, ${grams}, 'AED', 2000, $2, $3, 400) returning id`, [user, key, status])).rows[0].id;
+const stake = (user, order) => db.query('insert into public.staking_positions (user_id, plan_id, buy_order_id, grams, matures_at) values ($1, $2, $3, 99, now())', [user, plan, order]);
+let holding;
+await test('a purchase must record its price and cannot be rewritten', async () => {
+  await assert.rejects(db.query("insert into public.buy_orders (user_id, grams, currency, total_amount, idempotency_key) values ($1, 1, 'AED', 1, 'np')", [alice]), /price at purchase/);
+  holding = await buy(alice, 'h1');
+  await assert.rejects(db.exec('update public.buy_orders set price_aed_per_gram = 1'), /immutable/);
+  await assert.rejects(db.query('update public.buy_orders set grams = 50 where id = $1', [holding]), /immutable/);
+});
+await test('only your own completed purchase can be staked', async () => {
+  await assert.rejects(stake(alice, null), /only a completed purchase/);
+  await assert.rejects(stake(alice, await buy(alice, 'q', 'quoted')), /only a completed purchase/);
+  await assert.rejects(stake(alice, await buy(bob, 'b1')), /only a completed purchase/);
+});
+await test('lock rule: whole purchase at its bought price, no early exit, staked gold unsellable', async () => {
+  await stake(alice, holding);
+  const r = (await db.query("select grams, stake_price_aed_per_gram as price, lock_days, reward_rate, matures_at > now() + interval '89 days' as locked from public.staking_positions")).rows[0];
+  assert.equal(Number(r.grams), 5); assert.equal(Number(r.price), 400); assert.equal(r.lock_days, 90); assert.equal(Number(r.reward_rate), 6); assert.ok(r.locked);
+  await assert.rejects(stake(alice, holding), /already staked|unique|duplicate/);
+  const sell = () => db.query("insert into public.sell_orders (user_id, grams, currency, total_amount, idempotency_key) values ($1, 1, 'AED', 1, 's1')", [alice]);
+  await assert.rejects(sell(), /staked or not owned/);
   for (const sql of ["update public.staking_positions set status = 'withdrawn'", "update public.staking_positions set status = 'completed'", 'update public.staking_positions set matures_at = now()', 'delete from public.staking_positions'])
     await assert.rejects(db.exec(sql), /locked|immutable/);
   await as(boss, save(9, true, 'TEST-REF', `'${plan}'`), 'aal2');
@@ -123,6 +141,7 @@ await test('lock rule: no early exit and fixed terms, even for server code', asy
   // Simulate the term ending: backdate with the rule briefly off, then close normally.
   await db.exec("alter table public.staking_positions disable trigger staking_position_rules; update public.staking_positions set matures_at = now() - interval '1 day'; alter table public.staking_positions enable trigger staking_position_rules");
   await db.exec("update public.staking_positions set status = 'completed'");
+  await sell();
 });
 await test('admin actions check the role', async () => {
   await denied(as(alice, `select public.admin_set_account_status('${bob}', 'restricted')`, 'aal2'));

@@ -23,6 +23,8 @@ def handle(route):
     if '/auth/v1/user' in url: return send(user())
     if '/verify' in url: state['aal'] = 'aal2'; return send(session())
     if '/challenge' in url: return send({'id': 'c1', 'type': 'totp', 'expires_at': int(time.time()) + 300})
+    if '/rest/v1/buy_orders' in url and 'status=eq.settled' in url and state.get('holding'): return send([{'id': 'o1', 'created_at': '2026-01-05T10:00:00Z', 'grams': 5, 'price_aed_per_gram': 400}])
+    if '/rpc/public_staking_plans' in url: return send([{'id': 'p1', 'name': 'Test plan', 'lock_days': 90, 'reward_rate': 5, 'min_grams': 1, 'max_grams': 100}])
     if '/rest/v1/user_roles' in url: return send([{'role': r, 'user_id': 'u1', 'created_at': 'x'} for r in state['roles']])
     if '/rest/v1/profiles' in url and 'full_name' in url and 'created_at' not in url: return send([{'full_name': 'Stub User', 'account_status': 'active'}])
     if '/rest/v1/' in url: return send([], extra={'content-range': '0-0/0'})
@@ -41,11 +43,18 @@ with sync_playwright() as p:
     go('forgot-password'); fill(email='t@example.test'); pg.click('button[type=submit]'); ok('password reset request', 'a reset link has been sent')
     go('login'); fill(email='t@example.test', password='wrong-password'); pg.click('button[type=submit]'); ok('wrong password is refused', 'Invalid login credentials')
     fill(password='correct-password'); pg.click('button[type=submit]'); ok('login opens dashboard', 'Welcome, Stub User'); ok('empty data shows no records', 'No records.')
-    for name, confirm in [('Buy Gold', 'Confirm buy'), ('Sell Gold', 'Confirm sell'), ('Deposit', 'Confirm deposit'), ('Withdraw', 'Confirm withdraw'), ('Stake', 'Confirm stake')]:
+    for name, confirm in [('Buy Gold', 'Confirm buy'), ('Sell Gold', 'Confirm sell'), ('Deposit', 'Confirm deposit'), ('Withdraw', 'Confirm withdraw')]:
         pg.get_by_role('button', name=name, exact=True).click(); d = pg.locator('dialog[open]'); d.wait_for()
         assert d.get_by_role('button', name=confirm).is_disabled(); d.get_by_role('button', name='Close').click()
     print('PASS popups open and cannot confirm', flush=True)
     ok('empty investment graph', 'No investments yet')
+    ok('nothing to stake without a purchase', 'You do not own any gold yet')
+    assert pg.get_by_role('button', name='Stake', exact=True).count() == 0; print('PASS no stake button without a holding')
+    state['holding'] = True; pg.reload(); ok('holding shows its purchase price', 'at AED 400.00 per gram')
+    pg.get_by_role('button', name='Stake', exact=True).click(); d = pg.locator('dialog[open]'); d.get_by_text('Price recorded at purchase').wait_for()
+    assert 'Locked for 90 days' in d.inner_text() and d.locator('input').count() == 0 and d.get_by_role('button', name='Confirm stake').is_disabled()
+    pg.screenshot(path='/tmp/shots/stake.png'); d.get_by_role('button', name='Close').click(); print('PASS stake popup uses the purchase, no free amount', flush=True)
+    pg.screenshot(path='/tmp/shots/dash.png', full_page=True); state['holding'] = False
     go('master-admin'); ok('customer is refused admin', 'Access denied')
     state['roles'] = ['customer_support']; pg.reload(); ok('staff without second factor is stopped', 'requires two-step verification')
     state['factor'] = True; pg.evaluate('localStorage.clear()'); go('login'); fill(email='t@example.test', password='correct-password'); pg.click('button[type=submit]'); ok('enrolled user must enter code', '6-digit code from your authenticator')
