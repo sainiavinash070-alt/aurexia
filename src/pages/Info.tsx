@@ -49,12 +49,12 @@ function AccountCta() {
   const { session } = useAuth();
   return <p className="row">{session ? <Link className="btn ghost" to="/dashboard">Open dashboard</Link> : <Link className="btn ghost" to="/register">Create an account</Link>}</p>;
 }
-export const Buy = off('Buy Gold', 'Buying is not available. No payment can be made on this site.', [['1. Quote', 'Choose currency and amount; see price, fees and gold quantity.'], ['2. Pay', 'Pay through an authorised provider, confirmed only by the provider to our server.'], ['3. Issue', 'AURG issued only after payment, custody and issuance checks pass.']], ['Buy']);
-export const Sell = off('Sell Gold', 'Selling is not available. No tokens have been issued.', [['1. Quote', 'Choose an AURG quantity; see price and fees.'], ['2. Settle', 'Balance is checked and tokens retired under approved procedures.'], ['3. Payout', 'Payment through an authorised provider, tracked to completion.']], ['Sell']);
+export const Buy = off('Buy Gold', 'Real buying is not available and no payment can be made on this site. You can try Practice mode with virtual money that has no cash value.', [['1. Quote', 'Choose currency and amount; see price, fees and gold quantity.'], ['2. Pay', 'Pay through an authorised provider, confirmed only by the provider to our server.'], ['3. Issue', 'AURG issued only after payment, custody and issuance checks pass.']], ['Buy']);
+export const Sell = off('Sell Gold', 'Real selling is not available and no tokens have been issued. You can try Practice mode with virtual gold that has no cash value.', [['1. Quote', 'Choose an AURG quantity; see price and fees.'], ['2. Settle', 'Balance is checked and tokens retired under approved procedures.'], ['3. Payout', 'Payment through an authorised provider, tracked to completion.']], ['Sell']);
 export function Staking() {
   const { plans } = usePlans();
   return (
-    <Page title="Gold Staking" eyebrow="Platform" lead="Staking is not open. No stakes are accepted and no rewards are paid or guaranteed.">
+    <Page title="Gold Staking" eyebrow="Platform" lead="Real staking is not open and no rewards are paid or guaranteed. You can try it in Practice mode with virtual gold that has no cash value.">
       <div className="row"><TradeButton kind="Stake" /></div>
       <h2>Plans</h2>
       {plans?.length ? <div className="grid">{plans.map((p) => <article className="card" key={p.id}><h3>{p.name}</h3><p className="big">{p.reward_rate}% <span className="fine">a year, not guaranteed</span></p><p>Locked for {p.lock_days} days · {p.min_grams}–{p.max_grams} g</p></article>)}</div> : <p className="muted">{plans ? 'No plans have been published.' : 'Loading…'}</p>}

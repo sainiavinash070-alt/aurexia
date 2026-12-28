@@ -6,7 +6,9 @@ import { supabase } from '../lib/supabase';
 import { Customers, Fees, SiteNotice, Staff, StakingPlans, Tickets } from '../components/AdminTools';
 import Invest from '../components/Invest';
 import MyGold from '../components/MyGold';
-import { GoldMarket, TradeButton } from '../components/Market';
+import { TradeButton } from '../components/Market';
+import { PracticeAdmin, PracticeHome } from '../components/Practice';
+import { usePortfolio } from '../lib/holdings';
 
 type Row = Record<string, unknown>;
 function useRows(table: string, columns: string, limit = 25, owner?: string) {
@@ -82,6 +84,7 @@ function Security() {
 
 function CustomerHome({ userId }: { userId: string }) {
   const [profile, setProfile] = useState<{ full_name: string; account_status: string } | null>();
+  const real = usePortfolio(userId);
   useEffect(() => {
     void supabase!.from('profiles').select('full_name,account_status').eq('id', userId).maybeSingle().then(({ data }) => setProfile(data));
   }, [userId]);
@@ -89,15 +92,17 @@ function CustomerHome({ userId }: { userId: string }) {
     <Page title="Dashboard" eyebrow={profile ? `Welcome, ${profile.full_name || 'customer'}` : 'Your account'}>
       {profile === null && <p className="error">Your profile could not be loaded. Please contact support.</p>}
       {profile && profile.account_status !== 'active' && <div className="draft">Your account is restricted.</div>}
-      <div className="row">{(['Buy', 'Sell', 'Deposit', 'Withdraw'] as const).map((k) => <TradeButton key={k} kind={k} ghost={k !== 'Buy'} />)}<Link className="btn ghost small" to="/contact">Support</Link></div>
+      <div className="row">{(['Deposit', 'Withdraw'] as const).map((k) => <TradeButton key={k} kind={k} ghost />)}<Link className="btn ghost small" to="/contact">Support</Link></div>
+      <PracticeHome />
+      {!!real.data?.holdings.length && <>
+      <h2>Purchased gold</h2>
       <MyGold userId={userId} />
-      <GoldMarket />
       <Invest userId={userId} />
-      <h2>History</h2>
       <Table title="Purchases" table="buy_orders" columns="created_at,grams,price_aed_per_gram,status" owner={userId} empty="No purchases yet." />
       <Table title="Sales" table="sell_orders" columns="created_at,grams,currency,status" owner={userId} empty="No sales yet." />
       <Table title="Staking" table="staking_positions" columns="created_at,grams,matures_at,status" owner={userId} empty="No staking yet." />
       <Table title="Transfers" table="token_transactions" columns="created_at,kind,grams,status" owner={userId} empty="No transfers yet." />
+      </>}
       <Table title="Your support messages" table="support_tickets" columns="created_at,subject,status" owner={userId} empty="No messages yet." />
       <Security />
     </Page>
@@ -119,6 +124,7 @@ const modules: Module[] = [
   { name: 'Staking Plans', roles: ['super_admin', 'finance_admin'], table: 'staking_plans', columns: 'created_at,name,lock_days,enabled' },
   { name: 'Staking Positions', roles: ['super_admin', 'finance_admin'], table: 'staking_positions', columns: 'created_at,user_id,buy_order_id,grams,stake_price_aed_per_gram,matures_at,status' },
   { name: 'Fees & Deductions', roles: ['super_admin', 'finance_admin'] },
+  { name: 'Practice Mode', roles: ['super_admin', 'finance_admin'] },
   { name: 'KYC Management', roles: kyc, table: 'kyc_records', columns: 'created_at,user_id,status,provider' },
   { name: 'Support Tickets', roles: sup, table: 'support_tickets', columns: 'created_at,subject,message,status' },
   { name: 'Staff & Permissions', roles: sa, table: 'user_roles', columns: 'created_at,user_id,role' },
@@ -163,6 +169,7 @@ function AdminHome({ userId }: { userId: string }) {
         <div className="side">{visible.map((m) => <button key={m.name} className={m.name === mod.name ? 'on' : ''} onClick={() => setActive(m.name)}>{m.name}</button>)}</div>
         <div>{mod.name === 'Staking Plans' ? <StakingPlans />
           : mod.name === 'Fees & Deductions' ? <Fees />
+          : mod.name === 'Practice Mode' ? <PracticeAdmin />
           : mod.name === 'Customer Management' ? <Customers roles={roles} me={userId} />
           : mod.name === 'Support Tickets' ? <Tickets />
           : mod.name === 'Staff & Permissions' ? <Staff me={userId} />

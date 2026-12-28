@@ -76,3 +76,5 @@ select{width:auto;max-width:100%}label select{width:100%}
  .hero-in,.split{grid-template-columns:minmax(0,1fr)}.coin-box{height:340px}
  .foot{grid-template-columns:1fr 1fr}.admin{grid-template-columns:minmax(0,1fr)}
 }
+
+.receipt{border:1px dashed var(--line);border-radius:12px;padding:14px;margin:12px 0}.stats .big{overflow-wrap:anywhere}

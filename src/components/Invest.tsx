@@ -5,13 +5,13 @@ import { Chart } from './Market';
 
 type Move = { at: string; grams: number };
 /** Running total of grams from dated movements, carried forward to now. */
-function series(moves: Move[]): Point[] {
+export function series(moves: Move[]): Point[] {
   let total = 0;
   const points = moves.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).map((m) => ({ t: Date.parse(m.at), v: (total += m.grams) }));
   return points.length ? [...points, { t: Date.now(), v: total }] : [];
 }
 
-function Graph({ title, points, error, empty, price }: { title: string; points?: Point[]; error: boolean; empty: string; price?: number }) {
+export function Graph({ title, points, error, empty, price }: { title: string; points?: Point[]; error: boolean; empty: string; price?: number }) {
   const now = points?.at(-1)?.v;
   return (
     <section className="card">

@@ -43,7 +43,7 @@ export default function Home() {
         <Reveal><img src={asset('bullion.webp')} alt="Gold bars" loading="lazy" /></Reveal>
         <Reveal>
           <p className="eyebrow">Your account</p><h2>Your gold, in one place</h2>
-          <p>Follow the live gold price and see your own purchases and staking on a private dashboard. Buying is not open yet.</p>
+          <p>Follow the live gold price and see your own purchases and staking on a private dashboard. Real buying is not open yet; Practice mode lets you try it with virtual money that has no cash value.</p>
           <div className="row"><Link to="/dashboard" className="btn ghost">Open dashboard</Link></div>
         </Reveal>
       </section>

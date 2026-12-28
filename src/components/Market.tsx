@@ -1,9 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { AED_PER_USD, aed, useGoldPrice, useHistory, type Point } from '../lib/price';
-import { useAuth } from '../lib/auth';
-import { usePortfolio } from '../lib/holdings';
 import { supabase } from '../lib/supabase';
 import Quote from './Quote';
+import { PracticeForm } from './Practice';
 
 export function Chart({ points, format, time }: { points: Point[]; format: (v: number) => string; time: (t: number) => string }) {
   const [hover, setHover] = useState<number>();
@@ -72,52 +71,19 @@ export function usePlans() {
 }
 
 export type Kind = 'Buy' | 'Sell' | 'Deposit' | 'Withdraw' | 'Stake';
-function StakeChoice({ holdingId }: { holdingId?: string }) {
-  const { session } = useAuth();
-  const { data, error } = usePortfolio(session?.user.id);
-  const { plans } = usePlans();
-  const [chosen, setChosen] = useState(holdingId ?? '');
-  const [planId, setPlanId] = useState('');
-  if (!session) return <p className="quote">Log in to see your gold. Only gold you have bought here can be staked.</p>;
-  if (error) return <p className="error">Your holdings could not be loaded right now.</p>;
-  if (!data || !plans) return <p className="muted">Loading…</p>;
-  const open = data.holdings.filter((h) => !h.stakedUntil);
-  const holding = open.find((h) => h.id === chosen) ?? open[0];
-  if (!holding) return <p className="quote">You have no gold available to stake. Only gold you have bought here can be staked.</p>;
-  const fits = plans.filter((p) => holding.grams >= p.min_grams && holding.grams <= p.max_grams);
-  const plan = fits.find((p) => p.id === planId) ?? fits[0];
-  return (
-    <>
-      <label>Your purchase<select value={holding.id} onChange={(e) => setChosen(e.target.value)}>{open.map((h) => <option key={h.id} value={h.id}>{h.grams} g · bought {date(h.at)}</option>)}</select></label>
-      <p>Price recorded at purchase: <strong>{aed(holding.price)}</strong> per gram. The whole purchase of {holding.grams} g is staked.</p>
-      {plan ? (
-        <>
-          <label>Plan<select value={plan.id} onChange={(e) => setPlanId(e.target.value)}>{fits.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.lock_days} days</option>)}</select></label>
-          <p>Locked for <strong>{plan.lock_days} days</strong> (until {date(Date.now() + plan.lock_days * 864e5)} if started today). No exit before then. Reward {plan.reward_rate}% a year, not guaranteed.</p>
-        </>
-      ) : <p className="muted">No staking plan is available for this purchase.</p>}
-    </>
-  );
-}
-
-function TradeForm({ kind, holdingId }: { kind: Kind; holdingId?: string }) {
+/** Money in and out. Both stay closed. */
+function TradeForm({ kind }: { kind: 'Deposit' | 'Withdraw' }) {
   const { price } = useGoldPrice();
   const [value, setValue] = useState('');
-  const inGrams = kind === 'Sell';
   const n = Number(value) > 0 ? Number(value) : 0;
   return (
     <>
       <GoldMarket />
-      {kind === 'Stake' ? <StakeChoice holdingId={holdingId} /> : (
-        <>
-          <label>{inGrams ? 'Gold (grams)' : 'Amount (AED)'}<input type="number" min="0" step="any" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></label>
-          {kind === 'Deposit'
-            ? <p className="quote">{!n ? 'Enter an amount.' : price ? <>{aed(n)} ≈ <strong>{(n / price).toFixed(4)} g</strong> of gold at the market price</> : 'No estimate without a live price.'}</p>
-            : <Quote kind={kind} amount={n} price={price} />}
-          <p className="muted fine">Estimate only.{kind === 'Buy' && ' The live price at the moment of purchase is recorded with your gold.'}</p>
-        </>
-      )}
-      <p className="draft">{kind} is not available yet. Nothing is charged or saved. Please do not send money to anyone for AUREXIA.</p>
+      <label>Amount (AED)<input type="number" min="0" step="any" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></label>
+      {kind === 'Deposit'
+        ? <p className="quote">{!n ? 'Enter an amount.' : price ? <>{aed(n)} ≈ <strong>{(n / price).toFixed(4)} g</strong> of gold at the market price</> : 'No estimate without a live price.'}</p>
+        : <Quote kind={kind} amount={n} price={price} />}
+      <p className="draft">{kind} is not available. Nothing is charged or saved. Please do not send money to anyone for AUREXIA.</p>
       <button className="btn" disabled>Confirm {kind.toLowerCase()}</button>
     </>
   );
@@ -127,14 +93,16 @@ export function TradeButton({ kind, ghost, holdingId }: { kind: Kind; ghost?: bo
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (open) ref.current?.showModal(); }, [open]);
-  const title = kind === 'Buy' ? 'Buy Gold' : kind === 'Sell' ? 'Sell Gold' : kind;
+  const practice = kind === 'Buy' || kind === 'Sell' || kind === 'Stake';
+  const title = practice ? `Practice ${kind} (virtual)` : kind;
+  const label = practice ? `Practice ${kind}` : kind;
   return (
     <>
-      <button className={`btn small ${ghost ? 'ghost' : ''}`} onClick={() => setOpen(true)}>{title}</button>
+      <button className={`btn small ${ghost ? 'ghost' : ''}`} onClick={() => setOpen(true)}>{label}</button>
       {open && (
         <dialog ref={ref} className="modal" aria-label={title} onClose={() => setOpen(false)}>
           <div className="modal-head"><h3>{title}</h3><button className="burger-x" aria-label="Close" onClick={() => ref.current?.close()}>✕</button></div>
-          <TradeForm kind={kind} holdingId={holdingId} />
+          {kind === 'Deposit' || kind === 'Withdraw' ? <TradeForm kind={kind} /> : <><GoldMarket /><PracticeForm kind={kind} holdingId={holdingId} /></>}
         </dialog>
       )}
     </>

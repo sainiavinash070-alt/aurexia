@@ -178,4 +178,67 @@ await test('quotes apply spread, fee and tax, and the lines add up', async () =>
   assert.equal(await quote('withdraw', 1000), null);
   assert.ok((await db.query("select 1 from public.audit_logs where action like 'fees_%'")).rows.length >= 4);
 });
+// The server price source is replaced here: the test database has no internet.
+const gold = (usd) => db.exec(`create or replace function public.practice_fetch_gold() returns jsonb language sql as $f$ select jsonb_build_object('currency', 'USD', 'price', ${usd}, 'updatedAt', now()) $f$; delete from public.practice_price`);
+await gold(4000);
+const P = 4000 * 3.6725 / 31.1034768;
+const call = async (user, sql) => (await as(user, `select public.${sql} as r`)).rows[0].r;
+const req = (i) => `'00000000-0000-4000-8000-00000000000${i}'`;
+await as(boss, "select public.admin_set_account_status('" + alice + "', 'active')", 'aal2');
+let lot;
+await test('practice: tables are closed, visitors and the price are not callable', async () => {
+  for (const t of ['practice_accounts', 'practice_orders', 'practice_stakes', 'practice_settings', 'practice_plans', 'practice_price']) await denied(as(alice, `select * from public.${t}`));
+  await denied(as(null, 'select public.practice_state()'));
+  await denied(as(alice, 'select * from public.practice_market()'));
+  await denied(as(alice, 'select public.practice_fetch_gold()'));
+});
+await test('practice buy uses the server price, applies fees, cannot overspend or repeat', async () => {
+  await as(boss, "select public.admin_clear_fees('buy')", 'aal2'); await as(boss, "select public.admin_clear_fees('sell')", 'aal2');
+  assert.equal((await call(alice, 'practice_state()')).balance, 10000);
+  const before = (await db.query('select count(*)::int as c from public.buy_orders')).rows[0].c;
+  const o = await call(alice, `practice_buy(4000, ${req(1)})`); lot = o.id;
+  assert.ok(Math.abs(o.unit_price - P) < 0.001); assert.ok(Math.abs(o.grams - 4000 / P) < 0.0001);
+  assert.equal((await call(alice, `practice_buy(4000, ${req(1)})`)).id, lot);
+  assert.equal((await call(alice, 'practice_state()')).balance, 6000);
+  await assert.rejects(call(alice, `practice_buy(6001, ${req(2)})`), /Not enough/);
+  assert.equal((await db.query('select count(*)::int as c from public.buy_orders')).rows[0].c, before);
+});
+await test("practice: nobody can touch another user's gold", async () => {
+  assert.equal((await call(bob, 'practice_state()').catch(() => ({ orders: [] }))).orders.length, 0);
+  await assert.rejects(call(boss, `practice_sell('${lot}', 1, ${req(3)})`), /not allowed/);
+});
+const plans = async () => (await call(alice, 'practice_state()')).plans;
+await test('practice stake is locked for the chosen days and cannot be sold', async () => {
+  const [p7] = await plans();
+  const s = await call(alice, `practice_stake('${lot}', '${p7.id}')`);
+  assert.equal(s.lock_days, 7);
+  await assert.rejects(call(alice, `practice_stake('${lot}', '${p7.id}')`), /already staked/);
+  await assert.rejects(call(alice, `practice_sell('${lot}', 0.5, ${req(4)})`), /locked/);
+  await assert.rejects(call(alice, `practice_release('${s.id}')`), /locked until/);
+  await db.exec("update public.practice_stakes set unlocks_at = now() - interval '1 minute'");
+  await call(alice, `practice_release('${s.id}')`);
+  await gold(5000);
+  const sale = await call(alice, `practice_sell('${lot}', 1, ${req(5)})`);
+  assert.ok(Math.abs(sale.total - 5000 * 3.6725 / 31.1034768) < 0.01);
+  await assert.rejects(call(alice, `practice_sell('${lot}', 100, ${req(6)})`), /do not have/);
+});
+await test('practice: unavailable price places no order', async () => {
+  await db.exec("create or replace function public.practice_fetch_gold() returns jsonb language plpgsql as $f$ begin raise exception 'down'; end $f$; delete from public.practice_price");
+  await assert.rejects(call(alice, `practice_buy(100, ${req(7)})`), /unavailable/);
+  await gold(4000);
+});
+await test('practice admin: role and second factor; limits, pause and reward apply', async () => {
+  await denied(as(alice, 'select public.practice_admin()', 'aal2'));
+  await denied(as(boss, 'select public.admin_practice_settings(true, 5, 5)'));
+  await as(boss, 'select public.admin_practice_settings(true, 500, 100)', 'aal2');
+  await assert.rejects(call(alice, `practice_buy(101, ${req(8)})`), /largest/);
+  const id = (await as(boss, "select public.admin_practice_plan(null, 'One', 1, 36.5, 0.000001, 100, true) as r", 'aal2')).rows[0].r;
+  const o = await call(alice, `practice_buy(100, ${req(9)})`);
+  const s = await call(alice, `practice_stake('${o.id}', '${id}')`);
+  await db.exec("update public.practice_stakes set unlocks_at = now() - interval '1 minute'");
+  const r = await call(alice, `practice_release('${s.id}')`);
+  assert.ok(Math.abs(r.reward_grams - o.grams * 0.001) < 0.000002);
+  await as(boss, 'select public.admin_practice_settings(false, 500, null)', 'aal2');
+  await assert.rejects(call(alice, `practice_buy(10, ${req(0)})`), /paused/);
+});
 console.log(`${n} database tests passed`);
