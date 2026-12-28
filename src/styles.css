@@ -62,6 +62,9 @@ select{width:auto;max-width:100%}label select{width:100%}
 .quote{font-size:1.2rem}.check input{margin-right:8px}
 .item{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding:12px 0}
 @media(max-width:1180px){.links{gap:14px}}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px}.pair .card{margin:0}
+.chart-empty{min-height:160px;display:grid;place-items:center;text-align:center;border:1px dashed var(--line);border-radius:12px;padding:16px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#6fd48a;margin-right:6px}
 @media(max-width:980px){
  .burger{display:block}.links{display:none;width:100%;flex-direction:column;align-items:flex-start;gap:14px;padding:12px 0 20px;max-height:70vh;overflow:auto}
  .links.open{display:flex}.mobile-only{display:block}

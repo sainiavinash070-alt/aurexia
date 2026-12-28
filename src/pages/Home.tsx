@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Cards, Reveal } from '../components/ui';
+import { Cards, Reveal } from '../components/ui';
 import { GoldMarket, TradeButton } from '../components/Market';
 
 const CoinScene = lazy(() => import('../components/Coin'));
@@ -24,7 +24,6 @@ export default function Home() {
             <h1>The Future of <em>Digital Gold</em> &amp; Wealth</h1>
             <p className="lead">AUREXIA is building a platform where each AURG token is designed to represent one gram of allocated physical gold. It will open only after custody, audit and regulatory requirements are met.</p>
             <div className="row"><Link to="/token" className="btn">Explore AURG</Link><Link to="/register" className="btn ghost">Create an account</Link></div>
-            <Badge>Pre-launch</Badge>
           </motion.div>
           <div className="coin-box"><Fallback><Suspense fallback={flatCoin}><CoinScene /></Suspense></Fallback></div>
         </div>
@@ -43,10 +42,9 @@ export default function Home() {
       <section className="split wrap section">
         <Reveal><img src={asset('bullion.webp')} alt="Gold bars" loading="lazy" /></Reveal>
         <Reveal>
-          <p className="eyebrow">Status</p><h2>Launch checklist</h2>
-          <ul className="status">
-            {(['Custodian and vault', 'Verified gold reserves', 'Smart contract and security audit', 'Licensing and legal approval', 'Payments and identity checks'] as const).map((x) => <li key={x}><span>{x}</span><Badge>Pending</Badge></li>)}
-          </ul>
+          <p className="eyebrow">Your account</p><h2>Your gold, in one place</h2>
+          <p>Follow the live gold price and see your own purchases and staking on a private dashboard. Buying is not open yet.</p>
+          <div className="row"><Link to="/dashboard" className="btn ghost">Open dashboard</Link></div>
         </Reveal>
       </section>
     </>

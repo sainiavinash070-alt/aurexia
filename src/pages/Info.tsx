@@ -9,7 +9,7 @@ export const About = () => (
   </Page>
 );
 export const Token = () => (
-  <Page title="AURG Gold Token" eyebrow="AUREXIA GOLD · AURG" lead="AUREXIA GOLD (AURG) has not been issued and cannot be bought yet." status="Not yet open">
+  <Page title="AURG Gold Token" eyebrow="AUREXIA GOLD · AURG" lead="AUREXIA GOLD (AURG) has not been issued and cannot be bought yet.">
     <Reveal><table><tbody>
       {[['Name', 'AUREXIA GOLD'], ['Symbol', 'AURG'], ['Proposed unit', '1 AURG = 1 gram of allocated physical gold'], ['Proposed purity', '999.9, subject to custodian specifications'], ['Standard', 'ERC-20'], ['Issued so far', 'None']].map(([a, b]) => <tr key={a}><th>{a}</th><td>{b}</td></tr>)}
     </tbody></table></Reveal>
@@ -18,19 +18,19 @@ export const Token = () => (
   </Page>
 );
 export const Tokenization = () => (
-  <Page title="Tokenization" eyebrow="How it is designed to work" status="Not yet open">
+  <Page title="Tokenization" eyebrow="How it is designed to work" lead="AURG has not been issued yet.">
     <ol className="steps">
       {[['Gold purchase', 'Bars are bought and recorded with serial number, weight and purity.'], ['Custody', 'An approved custodian confirms the bars are held and allocated.'], ['Reconciliation', 'Vault records are matched against token supply.'], ['Approval', 'Authorised people approve issuance through multisignature.'], ['Issuance', 'AURG is issued only for the confirmed quantity.'], ['Redemption', 'Tokens are retired when gold is delivered or sold.']].map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}
     </ol>
   </Page>
 );
 export const Vault = () => (
-  <Page title="Gold Vault" eyebrow="Custody" lead="Our custody partner has not been announced yet." status="Not yet open">
-    <Cards items={[['Bar register', 'Each bar recorded by serial number, weight and purity.'], ['Allocation', 'Records linking physical gold to issued tokens.'], ['Certificates', 'Custody certificates published once a custodian is appointed.']]} />
+  <Page title="Gold Vault" eyebrow="Custody" lead="Our custody partner has not been announced yet.">
+    <h2>How custody will work</h2><Cards items={[['Bar register', 'Each bar recorded by serial number, weight and purity.'], ['Allocation', 'Records linking physical gold to issued tokens.'], ['Certificates', 'Custody certificates published once a custodian is appointed.']]} />
   </Page>
 );
 export const Reserves = () => (
-  <Page title="Gold Reserves" eyebrow="Proof of backing" lead="No reserves are reported yet. Figures will be published only from audited records." status="Not yet open">
+  <Page title="Gold Reserves" eyebrow="Proof of backing" lead="No reserves are reported yet. Figures will be published only from audited records.">
     <Cards items={[['Verified gold', 'Quantity held, confirmed by the custodian.'], ['Coverage', 'Gold held compared with tokens issued.'], ['Audit reports', 'Dated reports from an independent auditor.']]} />
   </Page>
 );
@@ -40,7 +40,7 @@ export const Price = () => (
   </Page>
 );
 const off = (title: string, lead: string, items: [string, string][], actions: Kind[] = []) => () => (
-  <Page title={title} eyebrow="Platform" lead={lead} status="Not yet open">
+  <Page title={title} eyebrow="Platform" lead={lead}>
     {actions.length > 0 && <><div className="row">{actions.map((k, i) => <TradeButton key={k} kind={k} ghost={i > 0} />)}</div><GoldMarket /></>}
     <h2>How it will work</h2><Cards items={items} /><AccountCta />
   </Page>
@@ -54,7 +54,7 @@ export const Sell = off('Sell Gold', 'Selling is not available. No tokens have b
 export function Staking() {
   const { plans } = usePlans();
   return (
-    <Page title="Gold Staking" eyebrow="Platform" lead="Staking is not open. No stakes are accepted and no rewards are paid or guaranteed." status="Not yet open">
+    <Page title="Gold Staking" eyebrow="Platform" lead="Staking is not open. No stakes are accepted and no rewards are paid or guaranteed.">
       <div className="row"><TradeButton kind="Stake" /></div>
       <h2>Plans</h2>
       {plans?.length ? <div className="grid">{plans.map((p) => <article className="card" key={p.id}><h3>{p.name}</h3><p className="big">{p.reward_rate}% <span className="fine">a year, not guaranteed</span></p><p>Locked for {p.lock_days} days · {p.min_grams}–{p.max_grams} g</p></article>)}</div> : <p className="muted">{plans ? 'No plans have been published.' : 'Loading…'}</p>}
@@ -66,7 +66,7 @@ export function Staking() {
 export const Wallet = off('Global Wallet', 'The wallet is not open yet. Please do not send funds to any address.', [['Receive and send', 'Address, QR code and transfers once wallet infrastructure is approved.'], ['Track', 'Transaction hash and confirmation status from the blockchain.'], ['Key safety', 'Private keys are never stored in the website.']], ['Deposit', 'Buy', 'Withdraw']);
 export const Portfolio = off('Portfolio', 'Portfolio tracking will show only real records from your account.', [['Balances', 'Available and locked gold.'], ['History', 'Purchases, sales and transfers.'], ['Performance', 'Calculated from authorised price data.']]);
 export const Explorer = () => (
-  <Page title="Token Explorer" eyebrow="On-chain records" lead="AURG has not been issued, so there are no transactions to show yet." status="Not yet open" />
+  <Page title="Token Explorer" eyebrow="On-chain records" lead="AURG has not been issued, so there are no transactions to show yet." />
 );
 export const Security = () => (
   <Page title="Security" eyebrow="Protection" lead="How your account is protected.">
@@ -74,8 +74,8 @@ export const Security = () => (
   </Page>
 );
 export const Compliance = () => (
-  <Page title="Compliance" eyebrow="Regulation" lead="AUREXIA does not currently claim any licence, registration or regulatory approval." status="Not yet open">
-    <Cards items={[['Identity checks (KYC)', 'Identity and address checks through an authorised provider.', 'Not yet open'], ['AML and screening', 'Sanctions, PEP and transaction monitoring.', 'Not yet open'], ['Eligibility', 'Access limited to places where the service is permitted.', 'Not yet open']]} />
+  <Page title="Compliance" eyebrow="Regulation" lead="AUREXIA does not currently claim any licence, registration or regulatory approval. The checks below will apply before any money service opens.">
+    <Cards items={[['Identity checks (KYC)', 'Identity and address checks through an authorised provider.'], ['AML and screening', 'Sanctions, PEP and transaction monitoring.'], ['Eligibility', 'Access limited to places where the service is permitted.']]} />
   </Page>
 );
 const faqs = [['Can I buy AURG today?', 'No. It has not been issued and the site cannot take payments.'], ['Is AURG backed by gold now?', 'No. One gram of allocated gold per token is the proposed design. No reserves have been verified.'], ['Is AUREXIA licensed?', 'No licence is claimed. Legal and regulatory approval is required before launch.'], ['Can I earn returns by staking?', 'Not yet. When open, only gold you have bought here can be staked, and no returns are guaranteed.'], ['Can I redeem physical gold?', 'Not yet. Redemption needs real custody and delivery partners.'], ['What can I do now?', 'Read about the plan. You can create an account and follow the live gold price. An account does not give you any tokens, gold or investment.']];

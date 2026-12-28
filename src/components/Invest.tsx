@@ -3,33 +3,54 @@ import { aed, useGoldPrice, type Point } from '../lib/price';
 import { supabase } from '../lib/supabase';
 import { Chart } from './Market';
 
-/** Gold held over time, from this customer's settled orders only. */
-export default function Invest({ userId }: { userId: string }) {
-  const [points, setPoints] = useState<Point[]>();
-  const [error, setError] = useState(false);
-  const { price } = useGoldPrice();
-  useEffect(() => {
-    void Promise.all([
-      supabase!.from('buy_orders').select('created_at,grams').eq('user_id', userId).eq('status', 'settled'),
-      supabase!.from('sell_orders').select('created_at,grams').eq('user_id', userId).in('status', ['settled', 'paid_out']),
-    ]).then(([buy, sell]) => {
-      if (buy.error || sell.error) return setError(true);
-      let held = 0;
-      setPoints([...buy.data.map((r) => [r.created_at, Number(r.grams)] as const), ...sell.data.map((r) => [r.created_at, -Number(r.grams)] as const)]
-        .sort((a, b) => Date.parse(a[0]) - Date.parse(b[0]))
-        .map(([at, g]) => ({ t: Date.parse(at), v: (held += g) })));
-    });
-  }, [userId]);
-  const held = points?.at(-1)?.v;
+type Move = { at: string; grams: number };
+/** Running total of grams from dated movements, carried forward to now. */
+function series(moves: Move[]): Point[] {
+  let total = 0;
+  const points = moves.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).map((m) => ({ t: Date.parse(m.at), v: (total += m.grams) }));
+  return points.length ? [...points, { t: Date.now(), v: total }] : [];
+}
+
+function Graph({ title, points, error, empty, price }: { title: string; points?: Point[]; error: boolean; empty: string; price?: number }) {
+  const now = points?.at(-1)?.v;
   return (
     <section className="card">
-      <h3>Investment graph</h3>
-      {error ? <p className="error">Could not load your records.</p> : !points ? <p className="muted">Loading…</p> : !points.length ? <p className="muted">No investments yet. This graph draws only from your real, completed orders.</p> : (
+      <h3>{title}</h3>
+      {error ? <p className="error">Your records could not be loaded right now.</p> : !points ? <p className="muted">Loading…</p> : !points.length ? <p className="muted chart-empty">{empty}</p> : (
         <>
-          <Chart points={[...points, { t: Date.now(), v: held! }]} format={(v) => `${v.toFixed(4)} g`} time={(t) => new Date(t).toLocaleDateString('en-GB')} />
-          {price && <p>Indicative value today: <strong>{aed(held! * price)}</strong></p>}
+          <Chart points={points} format={(v) => `${v.toFixed(4)} g`} time={(t) => new Date(t).toLocaleDateString('en-GB')} />
+          {price && <p>Value at today’s market price: <strong>{aed(now! * price)}</strong></p>}
         </>
       )}
     </section>
+  );
+}
+
+/** Both graphs are drawn only from this customer's own records. */
+export default function Invest({ userId }: { userId: string }) {
+  const [data, setData] = useState<{ owned?: Point[]; staked?: Point[]; ownedError?: boolean; stakedError?: boolean }>({});
+  const { price } = useGoldPrice();
+  useEffect(() => {
+    let live = true;
+    void Promise.all([
+      supabase!.from('buy_orders').select('created_at,grams').eq('user_id', userId).eq('status', 'settled'),
+      supabase!.from('sell_orders').select('created_at,grams').eq('user_id', userId).in('status', ['settled', 'paid_out']),
+      supabase!.from('staking_positions').select('created_at,matures_at,grams,status').eq('user_id', userId),
+    ]).then(([buy, sell, stake]) => {
+      if (!live) return;
+      const ownedError = !!(buy.error || sell.error), stakedError = !!stake.error;
+      setData({
+        ownedError, stakedError,
+        owned: ownedError ? undefined : series([...buy.data!.map((r) => ({ at: r.created_at, grams: Number(r.grams) })), ...sell.data!.map((r) => ({ at: r.created_at, grams: -Number(r.grams) }))]),
+        staked: stakedError ? undefined : series(stake.data!.flatMap((r) => [{ at: r.created_at, grams: Number(r.grams) }, ...(r.status === 'active' ? [] : [{ at: r.matures_at, grams: -Number(r.grams) }])])),
+      });
+    });
+    return () => { live = false; };
+  }, [userId]);
+  return (
+    <div className="pair">
+      <Graph title="Investment graph" points={data.owned} error={!!data.ownedError} price={price} empty="Your investment graph starts with your first completed purchase." />
+      <Graph title="Staking graph" points={data.staked} error={!!data.stakedError} price={price} empty="Your staking graph starts with your first stake of purchased gold." />
+    </div>
   );
 }

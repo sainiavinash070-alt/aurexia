@@ -3,7 +3,6 @@ import { AED_PER_USD, aed, useGoldPrice, useHistory, type Point } from '../lib/p
 import { useAuth } from '../lib/auth';
 import { usePortfolio } from '../lib/holdings';
 import { supabase } from '../lib/supabase';
-import { Badge } from './ui';
 
 export function Chart({ points, format, time }: { points: Point[]; format: (v: number) => string; time: (t: number) => string }) {
   const [hover, setHover] = useState<number>();
@@ -40,18 +39,23 @@ const date = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'nume
 
 export function GoldMarket() {
   const live = useGoldPrice();
-  const [days, setDays] = useState(0);
-  const history = useHistory(days);
-  const points = days ? history : live.points;
+  const [picked, setPicked] = useState(30);
+  const hasTicks = live.points.length > 1;
+  const days = picked === 0 && !hasTicks ? 30 : picked; // 0 = prices received since this page was opened
+  const history = useHistory(days || 30);
+  // Daily history ending at the current market price, so there is a line from the first load.
+  const daily = history && live.price && live.at && live.at > (history.at(-1)?.t ?? 0) ? [...history, { t: live.at, v: live.price }] : history;
+  const points = days ? daily : live.points;
   const stale = live.at !== undefined && Date.now() - live.at > 15 * 60000;
+  const ranges: [number, string][] = [[7, '7 days'], [30, '30 days'], [90, '90 days'], ...(hasTicks ? [[0, 'Live'] as [number, string]] : [])];
   return (
     <div className="card market">
-      <p className="eyebrow">Gold 999.9 · indicative market price per gram</p>
+      <p className="eyebrow">Gold 999.9 · market price per gram</p>
       <p className="price" aria-live="polite">{live.price ? aed(live.price) : live.status === 'loading' ? 'Loading…' : 'Price unavailable'}</p>
-      {live.at && <p className="muted fine">{stale ? 'Market closed or delayed. Last price' : 'Updated'} {date(live.at)}, {clock(live.at)} · converted from US$ at {AED_PER_USD}</p>}
-      <div className="tabs">{([[0, 'Live'], [30, '30 days'], [90, '90 days']] as const).map(([d, l]) => <button key={d} className={days === d ? 'on' : ''} onClick={() => setDays(d)}>{l}</button>)}</div>
+      {live.at && <p className="muted fine">{!stale && <span className="dot" />}{stale ? 'Market closed or delayed. Last price' : 'Live · updated'} {date(live.at)}, {clock(live.at)} · converted from US$ at {AED_PER_USD}</p>}
+      <div className="tabs">{ranges.map(([d, l]) => <button key={d} aria-pressed={days === d} className={days === d ? 'on' : ''} onClick={() => setPicked(d)}>{l}</button>)}</div>
       {points && points.length > 1 ? <Chart points={points} format={aed} time={days ? date : clock} />
-        : <p className="muted chart-wait">{!days ? (live.status === 'unavailable' ? 'No live data right now.' : 'The live graph draws as new prices arrive (checked every 30 seconds).') : points ? 'Price history is unavailable right now.' : 'Loading history…'}</p>}
+        : <p className="muted chart-wait">{points ? 'Price history is unavailable right now.' : 'Loading graph…'}</p>}
       <p className="muted fine">Source: gold-api.com · history: exchange-api. Market price for information, not an AUREXIA dealing price.</p>
     </div>
   );
@@ -110,7 +114,7 @@ function TradeForm({ kind, holdingId }: { kind: Kind; holdingId?: string }) {
           <p className="muted fine">Estimate before fees.{kind === 'Buy' && ' The live price at the moment of purchase is recorded with your gold.'}</p>
         </>
       )}
-      <div className="draft"><Badge>Not yet open</Badge> <span>{kind} is not available yet. Nothing is charged or saved. Please do not send money to anyone for AUREXIA.</span></div>
+      <p className="draft">{kind} is not available yet. Nothing is charged or saved. Please do not send money to anyone for AUREXIA.</p>
       <button className="btn" disabled>Confirm {kind.toLowerCase()}</button>
     </>
   );

@@ -46,6 +46,7 @@ function day(date: string) {
       .then(async (r) => { const d = await r.json(); return r.ok && d.xau?.aed > 0 ? { t: Date.parse(date), v: d.xau.aed / OZ } : null; })
       .catch(() => null);
     cache.set(date, p);
+    void p.then((v) => { if (!v) cache.delete(date); });
   }
   return p;
 }

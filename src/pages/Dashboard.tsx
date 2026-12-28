@@ -9,25 +9,32 @@ import MyGold from '../components/MyGold';
 import { GoldMarket, TradeButton } from '../components/Market';
 
 type Row = Record<string, unknown>;
-function useRows(table: string, columns: string, limit = 25) {
+function useRows(table: string, columns: string, limit = 25, owner?: string) {
   const [state, set] = useState<{ rows?: Row[]; error?: string }>({});
   useEffect(() => {
     let live = true;
-    void supabase!.from(table).select(columns).order('created_at', { ascending: false }).limit(limit)
+    const query = supabase!.from(table).select(columns);
+    // Staff can read everyone's rows; a personal dashboard must still show only its owner's.
+    void (owner ? query.eq('user_id', owner) : query).order('created_at', { ascending: false }).limit(limit)
       .then(({ data, error }) => live && set(error ? { error: error.message } : { rows: data as unknown as Row[] }));
     return () => { live = false; };
-  }, [table, columns, limit]);
+  }, [table, columns, limit, owner]);
   return state;
 }
-function Table({ title, table, columns, limit }: { title: string; table: string; columns: string; limit?: number }) {
-  const { rows, error } = useRows(table, columns, limit);
+const labels: Record<string, string> = { created_at: 'Date', price_aed_per_gram: 'Price per gram (AED)', stake_price_aed_per_gram: 'Purchase price (AED)', matures_at: 'Unlocks', full_name: 'Name' };
+const cell = (column: string, value: unknown) =>
+  value === null || value === undefined ? '—'
+  : column.endsWith('_at') ? new Date(String(value)).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+  : typeof value === 'object' ? JSON.stringify(value) : String(value).replace(/_/g, ' ');
+function Table({ title, table, columns, limit, owner, empty = 'No records.' }: { title: string; table: string; columns: string; limit?: number; owner?: string; empty?: string }) {
+  const { rows, error } = useRows(table, columns, limit, owner);
   const cols = columns.split(',');
   return (
     <section className="card">
       <h3>{title}</h3>
-      {error ? <p className="error">Could not load right now.</p> : !rows ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No records.</p> : (
-        <div className="scroll"><table><thead><tr>{cols.map((c) => <th key={c}>{c.replace(/_/g, ' ')}</th>)}</tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}>{typeof r[c] === 'object' && r[c] ? JSON.stringify(r[c]) : String(r[c] ?? '—')}</td>)}</tr>)}</tbody></table></div>
+      {error ? <p className="error">Could not load right now.</p> : !rows ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">{empty}</p> : (
+        <div className="scroll"><table><thead><tr>{cols.map((c) => <th key={c}>{labels[c] ?? c.replace(/_/g, ' ')}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}>{cell(c, r[c])}</td>)}</tr>)}</tbody></table></div>
       )}
     </section>
   );
@@ -85,19 +92,16 @@ function CustomerHome({ userId }: { userId: string }) {
       {profile === null && <p className="error">Your profile could not be loaded. Please contact support.</p>}
       {profile && profile.account_status !== 'active' && <div className="draft">Your account is restricted.</div>}
       {staff && <p><Link className="btn ghost small" to="/master-admin">Open Master Admin</Link></p>}
+      <div className="row">{(['Buy', 'Sell', 'Deposit', 'Withdraw'] as const).map((k) => <TradeButton key={k} kind={k} ghost={k !== 'Buy'} />)}<Link className="btn ghost small" to="/contact">Support</Link></div>
       <MyGold userId={userId} />
-      <h2>Wallet</h2>
-      <section className="card">
-        <div className="row">{(['Deposit', 'Buy', 'Sell', 'Withdraw'] as const).map((k) => <TradeButton key={k} kind={k} ghost={k !== 'Buy'} />)}{['Transfer', 'Receive', 'Redeem'].map((a) => <button key={a} className="btn ghost small" disabled>{a}</button>)}</div>
-        <p className="muted">Money and gold movements are not open yet.</p>
-      </section>
       <GoldMarket />
       <Invest userId={userId} />
-      <Table title="Staking positions" table="staking_positions" columns="created_at,grams,matures_at,status" />
-      <Table title="Transaction history" table="token_transactions" columns="created_at,kind,grams,status" />
-      <Table title="Purchases" table="buy_orders" columns="created_at,grams,price_aed_per_gram,status" />
-      <Table title="Sales" table="sell_orders" columns="created_at,grams,currency,status" />
-      <Table title="Your support messages" table="support_tickets" columns="created_at,subject,status" />
+      <h2>History</h2>
+      <Table title="Purchases" table="buy_orders" columns="created_at,grams,price_aed_per_gram,status" owner={userId} empty="No purchases yet." />
+      <Table title="Sales" table="sell_orders" columns="created_at,grams,currency,status" owner={userId} empty="No sales yet." />
+      <Table title="Staking" table="staking_positions" columns="created_at,grams,matures_at,status" owner={userId} empty="No staking yet." />
+      <Table title="Transfers" table="token_transactions" columns="created_at,kind,grams,status" owner={userId} empty="No transfers yet." />
+      <Table title="Your support messages" table="support_tickets" columns="created_at,subject,status" owner={userId} empty="No messages yet." />
       <Security />
     </Page>
   );
