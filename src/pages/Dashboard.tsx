@@ -9,7 +9,7 @@ import { GoldDecor } from '../components/Motion';
 import Notes from '../components/Notes';
 import PracticeModule, { moduleNames } from '../components/PracticeModules';
 import AdminStatus from '../components/AdminStatus';
-import { Celebrate } from '../components/Celebrate';
+import { Celebrate, SuccessDialog } from '../components/Celebrate';
 import MyGold from '../components/MyGold';
 import { TradeButton } from '../components/Market';
 import PracticeDashboard, { Section, useOverview, type View } from '../components/PracticeDashboard';
@@ -89,14 +89,19 @@ function Security() {
 }
 
 function Welcome() {
-  const [show, setShow] = useState(() => sessionStorage.getItem('welcome') === '1');
+  const [kind, setKind] = useState(() => sessionStorage.getItem('welcome'));
   useEffect(() => {
-    if (!show) return;
+    if (!kind) return;
     sessionStorage.removeItem('welcome');
-    const t = setTimeout(() => setShow(false), 2600);
+    // Code sign-ins keep a popup open until it is closed; password sign-ins get a short greeting.
+    if (kind !== '1') return;
+    const t = setTimeout(() => setKind(null), 2600);
     return () => clearTimeout(t);
-  }, [show]);
-  return show ? <div className="welcome"><Celebrate fireworks title="Welcome to AUREXIA" note="Signed in · Practice mode is virtual, with no cash value" /></div> : null;
+  }, [kind]);
+  if (!kind) return null;
+  const note = 'Practice mode is virtual, with no cash value';
+  if (kind === '1') return <div className="welcome"><Celebrate fireworks title="Welcome to AUREXIA" note={`Signed in · ${note}`} /></div>;
+  return <SuccessDialog title={kind === 'verified' ? 'Registration successful' : 'Login successful'} note={note} onClose={() => setKind(null)}><p>{kind === 'verified' ? 'Your email is verified and your account is ready.' : 'Your email code was accepted.'}</p></SuccessDialog>;
 }
 
 function CustomerHome({ userId }: { userId: string }) {

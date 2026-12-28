@@ -51,6 +51,7 @@ export default function Layout() {
           {groups.map(([h, ls]) => <div key={h}><h4>{h}</h4>{ls.map(([to, l]) => <Link key={to} to={to}>{l}</Link>)}</div>)}
         </div>
         <p className="wrap muted fine">Images are for illustration only. © AUREXIA.</p>
+        <p className="wrap credit">Developed by <b>AI Soft Studio</b></p>
       </footer>
     </>
   );

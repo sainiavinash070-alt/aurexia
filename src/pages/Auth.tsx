@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Page } from '../components/ui';
-import { SuccessDialog } from '../components/Celebrate';
+import OtpDialog, { mailError } from '../components/OtpDialog';
 import { useAuth } from '../lib/auth';
 import { siteUrl, supabase } from '../lib/supabase';
 
@@ -26,7 +26,6 @@ function AuthForm({ title, submit, onSubmit, children, footer }: { title: string
         <fieldset disabled={!supabase || busy}>{children}<button className="btn" type="submit">{busy ? 'Please wait…' : submit}</button></fieldset>
         {msg.error && <p className="error" role="alert">{msg.error}</p>}
         {msg.ok && <p className="ok" role="status">{msg.ok}</p>}
-        {msg.ok && !msg.seen && title === 'Registration' && <SuccessDialog title="Almost there!" note="One step left: verify your email" onClose={() => setMsg((m) => ({ ok: m.ok, seen: true }))}><p>{msg.ok}</p></SuccessDialog>}
         {footer}
       </form>
     </Page>
@@ -37,19 +36,53 @@ const password = <Field label="Password (at least 10 characters)" name="password
 
 export function Login() {
   const { session, needsMfa, refresh } = useAuth();
+  const [byCode, setByCode] = useState(false);
+  const [email, setEmail] = useState('');
   if (session && !needsMfa) return <Navigate to="/dashboard" replace />;
   if (session && needsMfa) return <MfaChallenge />;
+  // Never creates accounts: registration stays the only way in.
+  const sendCode = async (to: string) => {
+    const { error } = await supabase!.auth.signInWithOtp({ email: to, options: { shouldCreateUser: false, emailRedirectTo: siteUrl('login') } });
+    // An unknown address gets the same popup, so the page does not reveal who has an account.
+    return error && !/signups not allowed/i.test(error.message) ? mailError(error.message) : undefined;
+  };
+  const tabs = (
+    <div className="tabs" role="group" aria-label="How to sign in">
+      <button type="button" aria-pressed={byCode} onClick={() => setByCode(true)}>Email code</button>
+      <button type="button" aria-pressed={!byCode} onClick={() => setByCode(false)}>Password</button>
+    </div>
+  );
   return (
-    <AuthForm title="Login" submit="Sign in" footer={<p><Link to="/forgot-password">Forgot password?</Link> · <Link to="/register">Create account</Link></p>}
-      onSubmit={async (f) => {
-        const { error } = await supabase!.auth.signInWithPassword({ email: f.email, password: f.password });
-        if (error) return { error: error.message };
-        sessionStorage.setItem('welcome', '1');
-        await refresh();
-      }}>
-      <Field label="Email" name="email" type="email" autoComplete="email" />
-      <Field label="Password" name="password" type="password" autoComplete="current-password" />
-    </AuthForm>
+    <>
+      <AuthForm key={String(byCode)} title="Login" submit={byCode ? 'Email me a code' : 'Sign in'} footer={<p><Link to="/forgot-password">Forgot password?</Link> · <Link to="/register">Create account</Link></p>}
+        onSubmit={async (f) => {
+          if (byCode) {
+            const failed = await sendCode(f.email);
+            if (failed) return { error: failed };
+            setEmail(f.email); return;
+          }
+          const { error } = await supabase!.auth.signInWithPassword({ email: f.email, password: f.password });
+          if (error && /not confirmed/i.test(error.message)) {
+            const sent = await supabase!.auth.resend({ type: 'signup', email: f.email, options: { emailRedirectTo: siteUrl('login') } });
+            if (sent.error) return { error: `Your email is not verified yet. ${mailError(sent.error.message)}` };
+            setEmail(f.email); return;
+          }
+          if (error) return { error: error.message };
+          sessionStorage.setItem('welcome', '1');
+          await refresh();
+        }}>
+        {tabs}
+        <Field label="Email" name="email" type="email" autoComplete="email" />
+        {!byCode && <Field label="Password" name="password" type="password" autoComplete="current-password" />}
+      </AuthForm>
+      {email && <OtpDialog email={email} onClose={() => setEmail('')}
+        resend={async () => {
+          if (byCode) return sendCode(email);
+          const { error } = await supabase!.auth.resend({ type: 'signup', email, options: { emailRedirectTo: siteUrl('login') } });
+          return error ? mailError(error.message) : undefined;
+        }}
+        onVerified={async () => { sessionStorage.setItem('welcome', 'code'); await refresh(); }} />}
+    </>
   );
 }
 function MfaChallenge() {
@@ -86,19 +119,30 @@ export function AdminLogin() {
 }
 export function Register() {
   const nav = useNavigate();
+  const { refresh } = useAuth();
+  const [email, setEmail] = useState('');
   return (
+    <>
     <AuthForm title="Registration" submit="Create account" footer={<p>Already registered? <Link to="/login">Sign in</Link></p>}
       onSubmit={async (f) => {
         const { data, error } = await supabase!.auth.signUp({ email: f.email, password: f.password, options: { data: { full_name: f.full_name }, emailRedirectTo: siteUrl('login') } });
-        if (error) return { error: error.message };
+        if (error) return { error: mailError(error.message) };
         if (data.session) { sessionStorage.setItem('welcome', '1'); nav('/dashboard'); return; }
-        return { ok: 'Check your email and follow the verification link, then sign in.' };
+        setEmail(f.email);
+        return { ok: 'Verify your email to finish. Already registered? Sign in instead.' };
       }}>
       <Field label="Full name" name="full_name" maxLength={120} autoComplete="name" />
       <Field label="Email" name="email" type="email" autoComplete="email" />
       {password}
       <label className="check"><input type="checkbox" required /> I have read the <Link to="/terms">Terms</Link>, <Link to="/privacy">Privacy Policy</Link> and <Link to="/risk">Risk Disclosure</Link>. An account gives me no tokens or gold.</label>
     </AuthForm>
+    {email && <OtpDialog email={email} onClose={() => setEmail('')}
+      resend={async () => {
+        const { error } = await supabase!.auth.resend({ type: 'signup', email, options: { emailRedirectTo: siteUrl('login') } });
+        return error ? mailError(error.message) : undefined;
+      }}
+      onVerified={async () => { sessionStorage.setItem('welcome', 'verified'); await refresh(); nav('/dashboard'); }} />}
+    </>
   );
 }
 export const Forgot = () => (

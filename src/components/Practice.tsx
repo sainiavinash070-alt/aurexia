@@ -7,6 +7,7 @@ import { Graph, series } from './Invest';
 import { GoldMarket, TradeButton } from './Market';
 import Quote from './Quote';
 import { Celebrate } from './Celebrate';
+import GoldRain from './GoldRain';
 
 type Order = { id: string; side: 'buy' | 'sell' | 'reward'; grams: number; left?: number; unit_price: number; fee: number; tax: number; total: number; created_at: string };
 type Stake = { id: string; lot_id: string; plan_name: string; grams: number; lock_days: number; reward_rate: number | null; created_at: string; unlocks_at: string; released_at: string | null; reward_grams: number | null };
@@ -44,6 +45,7 @@ function Receipt({ order, stake }: { order?: Order; stake?: Stake }) {
     : [['Type', 'Practice stake'], ['Plan', stake!.plan_name], ['Gold', vg(stake!.grams)], ['Locked until', when(stake!.unlocks_at)], ['Practice reward', stake!.reward_rate ? `${stake!.reward_rate}% a year, virtual` : 'None'], ['Reference', stake!.id.slice(0, 8)]];
   return (
     <div className="receipt" role="status">
+      {order?.side === 'buy' && <GoldRain burst />}
       <Celebrate title={order ? `Practice ${order.side} successful` : 'Practice stake locked'} fireworks={order?.side === 'buy'} />
       <h4>Practice receipt · virtual</h4>
       <table className="breakdown"><tbody>{rows.map(([a, b]) => <tr key={a}><th>{a}</th><td>{b}</td></tr>)}</tbody></table>

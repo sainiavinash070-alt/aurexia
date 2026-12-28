@@ -1,4 +1,6 @@
 import Scene3D from '../components/Scene3D';
+import GoldRain from '../components/GoldRain';
+import Depth from '../components/Depth';
 import { motion } from 'framer-motion';
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,14 +19,17 @@ const asset = (f: string) => `${import.meta.env.BASE_URL}img/${f}`;
 export default function Home() {
   useEffect(() => { document.title = 'AUREXIA — The Future of Digital Gold & Wealth'; }, []);
   return (
-    <>
+    <Depth>
+      <GoldRain />
       <section className="hero">
+        <div className="layers" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</div>
         <div className="wrap hero-in">
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9 }}>
             <p className="eyebrow">Digital gold · Pre-launch</p>
             <h1>The Future of <em>Digital Gold</em> &amp; Wealth</h1>
             <p className="lead">AUREXIA is building a platform where each AURG token is designed to represent one gram of allocated physical gold. It will open only after custody, audit and regulatory requirements are met.</p>
             <div className="row"><Link to="/token" className="btn">Explore AURG</Link><Link to="/register" className="btn ghost">Create an account</Link></div>
+            <p className="muted fine">Practice mode is virtual, with no cash value. The gold animation is decoration only.</p>
           </motion.div>
           <div className="coin-box"><Fallback><Suspense fallback={flatCoin}><CoinScene /></Suspense></Fallback></div>
         </div>
@@ -49,6 +54,6 @@ export default function Home() {
           <div className="row"><Link to="/dashboard" className="btn ghost">Open dashboard</Link></div>
         </Reveal>
       </section>
-    </>
+    </Depth>
   );
 }
