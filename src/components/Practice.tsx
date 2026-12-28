@@ -6,20 +6,21 @@ import { supabase } from '../lib/supabase';
 import { Graph, series } from './Invest';
 import { GoldMarket, TradeButton } from './Market';
 import Quote from './Quote';
+import { Celebrate } from './Celebrate';
 
 type Order = { id: string; side: 'buy' | 'sell' | 'reward'; grams: number; left?: number; unit_price: number; fee: number; tax: number; total: number; created_at: string };
 type Stake = { id: string; lot_id: string; plan_name: string; grams: number; lock_days: number; reward_rate: number | null; created_at: string; unlocks_at: string; released_at: string | null; reward_grams: number | null };
 type Plan = { id: string; name: string; lock_days: number; reward_rate: number | null; min_grams: number; max_grams: number; enabled: boolean };
-type State = { enabled: boolean; max_order: number | null; balance: number; orders: Order[]; stakes: Stake[]; plans: Plan[] };
+export type State = { enabled: boolean; max_order: number | null; balance: number; orders: Order[]; stakes: Stake[]; plans: Plan[] };
 
 export const NOTICE = 'Practice mode: virtual money and virtual gold only. No cash value. It cannot be withdrawn, exchanged or turned into money or gold.';
-const vaed = (n: number) => `${aed(Number(n))} virtual`;
-const vg = (n: number) => `${Number(n).toFixed(4)} g virtual`;
-const when = (s: string) => new Date(s).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+export const vaed = (n: number) => `${aed(Number(n))} virtual`;
+export const vg = (n: number) => `${Number(n).toFixed(4)} g virtual`;
+export const when = (s: string) => new Date(s).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const explain = (m: string) => (/could not find the function|schema cache/i.test(m) ? 'Practice mode is not available yet. The latest database update needs to be applied.' : m);
 const changed = () => window.dispatchEvent(new Event('practice'));
 
-function usePractice() {
+export function usePractice() {
   const { session } = useAuth();
   const userId = session?.user.id;
   const [s, set] = useState<{ data?: State; error?: string }>({});
@@ -34,8 +35,8 @@ function usePractice() {
   return s;
 }
 
-const staked = (d: State, lot: string) => d.stakes.find((k) => k.lot_id === lot && !k.released_at);
-const lots = (d: State) => d.orders.filter((o) => o.side !== 'sell' && Number(o.left) > 0);
+export const staked = (d: State, lot: string) => d.stakes.find((k) => k.lot_id === lot && !k.released_at);
+export const lots = (d: State) => d.orders.filter((o) => o.side !== 'sell' && Number(o.left) > 0);
 
 function Receipt({ order, stake }: { order?: Order; stake?: Stake }) {
   const rows: [string, string][] = order
@@ -43,6 +44,7 @@ function Receipt({ order, stake }: { order?: Order; stake?: Stake }) {
     : [['Type', 'Practice stake'], ['Plan', stake!.plan_name], ['Gold', vg(stake!.grams)], ['Locked until', when(stake!.unlocks_at)], ['Practice reward', stake!.reward_rate ? `${stake!.reward_rate}% a year, virtual` : 'None'], ['Reference', stake!.id.slice(0, 8)]];
   return (
     <div className="receipt" role="status">
+      <Celebrate title={order ? `Practice ${order.side} successful` : 'Practice stake locked'} />
       <h4>Practice receipt · virtual</h4>
       <table className="breakdown"><tbody>{rows.map(([a, b]) => <tr key={a}><th>{a}</th><td>{b}</td></tr>)}</tbody></table>
       <p className="muted fine">{NOTICE}</p>
@@ -127,6 +129,16 @@ export function PracticeForm({ kind, holdingId }: { kind: 'Buy' | 'Sell' | 'Stak
   );
 }
 
+export const PracticeHistory = ({ data }: { data: State }) => (
+  <section className="card">
+    <h3>Practice history (virtual)</h3>
+    {!data.orders.length ? <p className="muted">No practice orders yet.</p> : (
+      <div className="scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Gold</th><th>Price per gram</th><th>Fee + tax</th><th>Amount</th></tr></thead>
+        <tbody>{[...data.orders].reverse().map((o) => <tr key={o.id}><td>{when(o.created_at)}</td><td>Practice {o.side}</td><td>{vg(o.grams)}</td><td>{vaed(o.unit_price)}</td><td>{vaed(Number(o.fee) + Number(o.tax))}</td><td>{vaed(o.total)}</td></tr>)}</tbody></table></div>
+    )}
+  </section>
+);
+
 export function PracticeHome() {
   const { data, error } = usePractice();
   const { price } = useGoldPrice();
@@ -167,13 +179,7 @@ export function PracticeHome() {
             <Graph title="Practice investment graph (virtual)" points={series(data.orders.map((o) => ({ at: o.created_at, grams: (o.side === 'sell' ? -1 : 1) * Number(o.grams) })))} error={false} price={price} empty="Your practice investment graph starts with your first practice purchase." />
             <Graph title="Practice staking graph (virtual)" points={series(data.stakes.flatMap((k) => [{ at: k.created_at, grams: Number(k.grams) }, ...(k.released_at ? [{ at: k.released_at, grams: -Number(k.grams) }] : [])]))} error={false} price={price} empty="Your practice staking graph starts with your first practice stake." />
           </div>
-          <section className="card">
-            <h3>Practice history (virtual)</h3>
-            {!data.orders.length ? <p className="muted">No practice orders yet.</p> : (
-              <div className="scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Gold</th><th>Price per gram</th><th>Fee + tax</th><th>Amount</th></tr></thead>
-                <tbody>{[...data.orders].reverse().map((o) => <tr key={o.id}><td>{when(o.created_at)}</td><td>Practice {o.side}</td><td>{vg(o.grams)}</td><td>{vaed(o.unit_price)}</td><td>{vaed(Number(o.fee) + Number(o.tax))}</td><td>{vaed(o.total)}</td></tr>)}</tbody></table></div>
-            )}
-          </section>
+          <PracticeHistory data={data} />
         </>
       )}
     </>

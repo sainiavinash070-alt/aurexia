@@ -25,7 +25,7 @@ export default function Layout() {
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
   return (
     <>
-      <div className="notice">Pre-launch — trading, staking and withdrawals are not open yet. No investment is being offered.</div>
+      <div className="notice">Practice mode is open with virtual money and gold (no cash value). Real trading, deposits and withdrawals are not open.</div>
       {announcement && <div className="notice announce">{announcement}</div>}
       <nav className="nav">
         <div className="wrap nav-in">

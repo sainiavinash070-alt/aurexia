@@ -5,6 +5,8 @@ import { STAFF_ROLES, useAuth, type StaffRole } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { Customers, Fees, SiteNotice, Staff, StakingPlans, Tickets } from '../components/AdminTools';
 import Invest from '../components/Invest';
+import AdminStatus from '../components/AdminStatus';
+import { Celebrate } from '../components/Celebrate';
 import MyGold from '../components/MyGold';
 import { TradeButton } from '../components/Market';
 import { PracticeAdmin, PracticeHome } from '../components/Practice';
@@ -82,6 +84,17 @@ function Security() {
   );
 }
 
+function Welcome() {
+  const [show, setShow] = useState(() => sessionStorage.getItem('welcome') === '1');
+  useEffect(() => {
+    if (!show) return;
+    sessionStorage.removeItem('welcome');
+    const t = setTimeout(() => setShow(false), 2600);
+    return () => clearTimeout(t);
+  }, [show]);
+  return show ? <div className="welcome"><Celebrate title="Welcome to AUREXIA" note="Signed in · Practice mode is virtual, with no cash value" /></div> : null;
+}
+
 function CustomerHome({ userId }: { userId: string }) {
   const [profile, setProfile] = useState<{ full_name: string; account_status: string } | null>();
   const real = usePortfolio(userId);
@@ -90,6 +103,7 @@ function CustomerHome({ userId }: { userId: string }) {
   }, [userId]);
   return (
     <Page title="Dashboard" eyebrow={profile ? `Welcome, ${profile.full_name || 'customer'}` : 'Your account'}>
+      <Welcome />
       {profile === null && <p className="error">Your profile could not be loaded. Please contact support.</p>}
       {profile && profile.account_status !== 'active' && <div className="draft">Your account is restricted.</div>}
       <div className="row">{(['Deposit', 'Withdraw'] as const).map((k) => <TradeButton key={k} kind={k} ghost />)}<Link className="btn ghost small" to="/contact">Support</Link></div>
@@ -156,8 +170,8 @@ function AdminHome({ userId }: { userId: string }) {
   }, [userId, session?.access_token]);
   useEffect(() => { if (aal2 && roles?.length) void supabase!.from('profiles').select('id', { count: 'exact', head: true }).then(({ count }) => setCustomers(count ?? undefined)); }, [aal2, roles]);
   if (!roles) return <Page title="Master Admin"><p>Checking permissions…</p></Page>;
-  if (!roles.length) return <Page title="Access denied" lead="Your account does not have a staff role."><button className="btn" onClick={() => void supabase!.auth.signOut()}>Sign in with another account</button></Page>;
-  if (!aal2) return <Page title="Master Admin" lead="Staff access requires two-step verification. Set it up below."><Security /></Page>;
+  if (!roles.length) return <Page title="Access denied" lead="Your account does not have a staff role."><AdminStatus email={session?.user.email} role={false} mfa={aal2} />{!aal2 && <Security />}<button className="btn" onClick={() => void supabase!.auth.signOut()}>Sign in with another account</button></Page>;
+  if (!aal2) return <Page title="Master Admin" lead="Staff access requires two-step verification. Set it up below."><AdminStatus email={session?.user.email} role mfa={false} /><Security /></Page>;
   const visible = modules.filter((m) => m.roles.some((r) => roles.includes(r)));
   const mod = visible.find((m) => m.name === active) ?? visible[0];
   return (

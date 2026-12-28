@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Page } from '../components/ui';
+import { Celebrate } from '../components/Celebrate';
 import { useAuth } from '../lib/auth';
 import { siteUrl, supabase } from '../lib/supabase';
 
@@ -19,11 +20,12 @@ function AuthForm({ title, submit, onSubmit, children, footer }: { title: string
   }
   return (
     <Page title={title} eyebrow="Account">
-      <form className="card form" onSubmit={handle}>
+      <form className="card form auth-card" onSubmit={handle}>
+        <div className="medallion" aria-hidden="true"><span>A</span></div>
         {!supabase && <div className="draft">Accounts are not available right now.</div>}
         <fieldset disabled={!supabase || busy}>{children}<button className="btn" type="submit">{busy ? 'Please wait…' : submit}</button></fieldset>
         {msg.error && <p className="error" role="alert">{msg.error}</p>}
-        {msg.ok && <p className="ok" role="status">{msg.ok}</p>}
+        {msg.ok && (title === 'Registration' ? <><Celebrate title="Account created" note="One step left: verify your email." /><p className="ok">{msg.ok}</p></> : <p className="ok" role="status">{msg.ok}</p>)}
         {footer}
       </form>
     </Page>
@@ -41,6 +43,7 @@ export function Login() {
       onSubmit={async (f) => {
         const { error } = await supabase!.auth.signInWithPassword({ email: f.email, password: f.password });
         if (error) return { error: error.message };
+        sessionStorage.setItem('welcome', '1');
         await refresh();
       }}>
       <Field label="Email" name="email" type="email" autoComplete="email" />
@@ -69,7 +72,7 @@ export function AdminLogin() {
   if (!supabase) return <Page title="Admin sign in" lead="Sign-in is not available right now." />;
   if (session && needsMfa) return <MfaChallenge />;
   return (
-    <AuthForm title="Admin sign in" submit="Sign in" footer={<p className="muted">Staff accounts only.</p>}
+    <AuthForm title="Admin sign in" submit="Sign in" footer={<><p className="muted">Staff accounts only. There is no default password: use the email and password you registered with.</p><p><Link to="/register">Register</Link> · <Link to="/forgot-password">Forgot password?</Link></p></>}
       onSubmit={async (f) => {
         const { error } = await supabase!.auth.signInWithPassword({ email: f.email, password: f.password });
         if (error) return { error: error.message };
@@ -87,7 +90,7 @@ export function Register() {
       onSubmit={async (f) => {
         const { data, error } = await supabase!.auth.signUp({ email: f.email, password: f.password, options: { data: { full_name: f.full_name }, emailRedirectTo: siteUrl('login') } });
         if (error) return { error: error.message };
-        if (data.session) { nav('/dashboard'); return; }
+        if (data.session) { sessionStorage.setItem('welcome', '1'); nav('/dashboard'); return; }
         return { ok: 'Check your email and follow the verification link, then sign in.' };
       }}>
       <Field label="Full name" name="full_name" maxLength={120} autoComplete="name" />

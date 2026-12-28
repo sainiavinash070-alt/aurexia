@@ -1,6 +1,6 @@
 import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import '@fontsource/cormorant-garamond/600.css';
 import '@fontsource/cormorant-garamond/600-italic.css';
@@ -33,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
           <Suspense fallback={<p className="wrap body">Loading…</p>}>
             <Routes>
               <Route path="master-admin" element={<AdminShell />} />
+              <Route path="admin" element={<Navigate to="/master-admin" replace />} />
               <Route element={<Layout />}>
                 <Route index element={<Home />} />
                 {routes.map(([path, C]) => <Route key={path} path={path} element={<C />} />)}

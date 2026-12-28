@@ -55,7 +55,7 @@ footer{border-top:1px solid var(--line);padding:50px 0 20px;background:var(--cha
 select{width:auto;max-width:100%}label select{width:100%}
 .announce{background:#2a200a}
 .market{margin:18px 0;padding:20px}.price{font:600 clamp(2rem,6vw,3rem) 'Cormorant Garamond',serif;color:var(--champ);margin:0}
-.tabs{display:flex;gap:6px;margin:12px 0}.tabs button{background:none;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:5px 14px;cursor:pointer}.tabs button.on{border-color:var(--gold);color:var(--gold)}
+.tabs{flex-wrap:wrap;display:flex;gap:6px;margin:12px 0}.tabs button{background:none;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:5px 14px;cursor:pointer}.tabs button.on{border-color:var(--gold);color:var(--gold)}
 .chart{margin:0}.chart figcaption,.range{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.chart svg{display:block;width:100%;height:200px;touch-action:pan-y}.chart-wait{min-height:120px;display:grid;place-items:center;text-align:center}
 .modal{width:min(640px,94vw);max-height:92vh;background:#100e12;color:var(--text);border:1px solid var(--gold);border-radius:18px;padding:20px}.modal::backdrop{background:#000b}
 .modal-head{display:flex;justify-content:space-between;align-items:center}.burger-x{background:none;border:1px solid var(--line);color:var(--champ);border-radius:8px;width:38px;height:36px;cursor:pointer}
@@ -78,3 +78,17 @@ select{width:auto;max-width:100%}label select{width:100%}
 }
 
 .receipt{border:1px dashed var(--line);border-radius:12px;padding:14px;margin:12px 0}.stats .big{overflow-wrap:anywhere}
+
+.celebrate{text-align:center;padding:8px 0 4px;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}.celebrate h4{margin:8px 0 2px;font-size:1.5rem;color:var(--gold)}.celebrate p{margin:0;opacity:.75}
+.burst{position:relative;width:96px;height:96px;margin:0 auto}.burst svg{width:96px;height:96px;fill:none;stroke:#e8c766;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 12px #d4af3788)}
+.burst circle{stroke-dasharray:214;animation:draw214 .7s ease both}.burst path{stroke-dasharray:50;animation:draw50 .4s .55s ease both}
+.burst i{position:absolute;left:45px;top:45px;width:6px;height:6px;border-radius:50%;background:#f1ddb0;opacity:0;animation:spark .9s .45s ease-out both}
+.modal.success{width:min(420px,94vw);text-align:center}.welcome{position:fixed;inset:0;z-index:60;display:grid;place-content:center;background:#08070ae6;pointer-events:none;animation:fadeaway 2.6s ease both}
+.auth-card{animation:rise .6s ease both}.auth-card fieldset>*{animation:rise .5s ease both}.auth-card fieldset>:nth-child(2){animation-delay:.1s}.auth-card fieldset>:nth-child(3){animation-delay:.2s}.auth-card fieldset>:nth-child(4){animation-delay:.3s}.auth-card fieldset>:nth-child(n+5){animation-delay:.4s}
+.medallion{width:76px;height:76px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#8a6a1f,#f6e3a1 45%,#b48b2c 70%,#f1ddb0);box-shadow:0 0 34px #d4af3766;animation:flip 4s ease-in-out infinite}.medallion span{font:600 2.3rem 'Cormorant Garamond',serif;color:#1a1408}
+.sql{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:.8rem}
+.modal:has(.receipt) .market{display:none}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}@keyframes draw214{from{stroke-dashoffset:214}to{stroke-dashoffset:0}}@keyframes draw50{from{stroke-dashoffset:50}to{stroke-dashoffset:0}}
+@keyframes spark{0%{opacity:1;transform:rotate(var(--a)) translateY(-20px)}100%{opacity:0;transform:rotate(var(--a)) translateY(-74px)}}@keyframes fadeaway{0%{opacity:0}12%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}@keyframes flip{0%,60%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
+@media (prefers-reduced-motion:reduce){.celebrate,.burst circle,.burst path,.auth-card,.auth-card fieldset>*,.medallion{animation:none}.burst i{display:none}.welcome{animation:none}}
