@@ -33,6 +33,10 @@ export default function Layout() {
           <button className="burger" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}>{open ? '✕' : '☰'}</button>
           <div className={`links ${open ? 'open' : ''}`}>
             {main.map(([to, l]) => <NavLink key={to} to={to}>{l}</NavLink>)}
+            <details className="more" key={pathname}>
+              <summary>More</summary>
+              <div>{groups.flatMap((g) => g[1]).filter(([to]) => !main.some((m) => m[0] === to)).map(([to, l]) => <NavLink key={to} to={to}>{l}</NavLink>)}</div>
+            </details>
             {open && groups.flatMap((g) => g[1]).filter(([to]) => !main.some((m) => m[0] === to)).map(([to, l]) => <NavLink key={to} to={to} className="mobile-only">{l}</NavLink>)}
             {session ? <Link to="/dashboard" className="btn small">Dashboard</Link> : <><NavLink to="/login">Login</NavLink><Link to="/register" className="btn small">Register</Link></>}
           </div>

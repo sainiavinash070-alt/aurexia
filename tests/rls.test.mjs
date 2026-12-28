@@ -150,4 +150,32 @@ await test('admin actions check the role', async () => {
   await as(boss, "select public.admin_set_site_notice('Hello')", 'aal2');
   assert.equal((await as(null, 'select public.get_site_notice() as m')).rows[0].m, 'Hello');
 });
+const quote = async (kind, amount, price = 400) => (await as(null, `select public.fee_quote('${kind}', ${amount}, ${price}) as q`)).rows[0].q;
+const fees = (kind, spread, pct, fixed, tax, on) => `select public.admin_save_fees('${kind}', ${spread}, ${pct}, ${fixed}, ${tax}, '${on}')`;
+await test('no fees exist until staff with a second factor set them', async () => {
+  assert.equal(await quote('buy', 1000), null);
+  await denied(as(alice, fees('buy', 1, 1, 1, 1, 'charges'), 'aal2'));
+  await denied(as(boss, fees('buy', 1, 1, 1, 1, 'charges')));
+  await denied(as(null, fees('buy', 1, 1, 1, 1, 'charges')));
+  await denied(as(boss, fees('buy', 99, 1, 1, 1, 'charges'), 'aal2'));
+  await denied(as(boss, "update public.fee_schedules set fee_pct = 0", 'aal2'));
+});
+await test('quotes apply spread, fee and tax, and the lines add up', async () => {
+  await as(boss, fees('buy', 1, 2, 10, 5, 'charges'), 'aal2');
+  const b = await quote('buy', 1000);
+  assert.equal(b.unit_price, 404); assert.equal(+(b.value + b.fee + b.tax).toFixed(2), 1000);
+  assert.ok(Math.abs(b.tax - b.fee * 0.05) <= 0.02); assert.ok(Math.abs(b.fee - (b.value * 0.02 + 10)) <= 0.01);
+  await as(boss, fees('buy', 0, 0, 0, 5, 'value'), 'aal2');
+  assert.equal((await quote('buy', 1050)).value, 1000);
+  await as(boss, fees('sell', 1, 2, 10, 5, 'value'), 'aal2');
+  const s = await quote('sell', 10);
+  assert.deepEqual([s.value, s.fee, s.tax, s.total], [3960, 89.2, 198, 3672.8]);
+  await as(boss, fees('withdraw', 0, 1, 25, 5, 'charges'), 'aal2');
+  const w = await quote('withdraw', 1000);
+  assert.deepEqual([w.fee, w.tax, w.total], [35, 1.75, 963.25]);
+  assert.equal((await quote('withdraw', 5)).too_small, true);
+  await as(boss, "select public.admin_clear_fees('withdraw')", 'aal2');
+  assert.equal(await quote('withdraw', 1000), null);
+  assert.ok((await db.query("select 1 from public.audit_logs where action like 'fees_%'")).rows.length >= 4);
+});
 console.log(`${n} database tests passed`);

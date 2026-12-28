@@ -25,6 +25,8 @@ def handle(route):
     if '/challenge' in url: return send({'id': 'c1', 'type': 'totp', 'expires_at': int(time.time()) + 300})
     if '/rest/v1/buy_orders' in url and 'status=eq.settled' in url and state.get('holding'): return send([{'id': 'o1', 'created_at': '2026-01-05T10:00:00Z', 'grams': 5, 'price_aed_per_gram': 400}])
     if '/rest/v1/' in url and '/rpc/' not in url and any(t in url for t in ('buy_orders', 'sell_orders', 'token_transactions', 'staking_positions', 'support_tickets')) and req.method == 'GET': state.setdefault('urls', []).append(url)
+    if '/rpc/fee_quote' in url and state.get('fees'): return send({'unit_price': 404, 'spread_pct': 1, 'value': 970, 'fee': 28, 'tax': 2, 'tax_pct': 5, 'total': 1000, 'grams': 2.4})
+    if '/rpc/fee_quote' in url: return send(None)
     if '/rpc/public_staking_plans' in url: return send([{'id': 'p1', 'name': 'Test plan', 'lock_days': 90, 'reward_rate': 5, 'min_grams': 1, 'max_grams': 100}])
     if '/rest/v1/user_roles' in url: return send([{'role': r, 'user_id': 'u1', 'created_at': 'x'} for r in state['roles']])
     if '/rest/v1/profiles' in url and 'full_name' in url and 'created_at' not in url: return send([{'full_name': 'Stub User', 'account_status': 'active'}])
@@ -58,13 +60,15 @@ with sync_playwright() as p:
     assert 'Locked for 90 days' in d.inner_text() and d.locator('input').count() == 0 and d.get_by_role('button', name='Confirm stake').is_disabled()
     pg.screenshot(path='/tmp/shots/stake.png'); d.get_by_role('button', name='Close').click(); print('PASS stake popup uses the purchase, no free amount', flush=True)
     pg.screenshot(path='/tmp/shots/dash.png', full_page=True); state['holding'] = False
-    go('master-admin'); ok('customer is refused admin', 'Access denied')
+    state['fees'] = True; pg.get_by_role('button', name='Buy Gold').click(); d = pg.locator('dialog[open]'); d.locator('input').fill('1000'); d.get_by_text('Gold you would get').wait_for(); assert 'Tax (5%)' in d.inner_text(); d.get_by_role('button', name='Close').click(); print('PASS popup shows fee breakdown', flush=True); state['fees'] = False
+    go('master-admin'); ok('customer is refused admin', 'Access denied'); assert pg.locator('footer').count() == 0 and pg.locator('.links').count() == 0; print('PASS admin has no public menu')
+    pg.get_by_role('button', name='Sign out').click(); ok('admin has its own sign-in', 'Staff accounts only'); fill(email='t@example.test', password='correct-password'); pg.click('button[type=submit]'); ok('signing in stays on admin', 'Access denied'); assert pg.url.rstrip('/').endswith('master-admin')
     state['roles'] = ['customer_support']; pg.reload(); ok('staff without second factor is stopped', 'requires two-step verification')
     state['factor'] = True; pg.evaluate('localStorage.clear()'); go('login'); fill(email='t@example.test', password='correct-password'); pg.click('button[type=submit]'); ok('enrolled user must enter code', '6-digit code from your authenticator')
     fill(code='123456'); pg.click('button[type=submit]'); ok('code accepted', 'Welcome, Stub User')
     go('master-admin'); ok('staff sees admin', 'Registered accounts')
     assert pg.get_by_role('button', name='Support Tickets').count() == 1 and pg.get_by_role('button', name='Audit Logs').count() == 0; print('PASS menu limited by role')
-    state['roles'] = ['super_admin']; pg.reload(); pg.get_by_role('button', name='Staking Plans').click(); ok('super admin gets the plan editor', 'Reward percentage')
+    state['roles'] = ['super_admin']; pg.reload(); pg.get_by_role('button', name='Staking Plans').click(); ok('super admin gets the plan editor', 'Reward percentage'); pg.get_by_role('button', name='Fees & Deductions').click(); ok('super admin gets the fee editor', 'Nothing is set until you save it')
     pg.screenshot(path='/tmp/shots/admin.png', full_page=True)
     assert not errs, errs
     b.close()

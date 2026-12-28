@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { Page } from '../components/ui';
 import { STAFF_ROLES, useAuth, type StaffRole } from '../lib/auth';
 import { supabase } from '../lib/supabase';
-import { Customers, SiteNotice, Staff, StakingPlans, Tickets } from '../components/AdminTools';
+import { Customers, Fees, SiteNotice, Staff, StakingPlans, Tickets } from '../components/AdminTools';
 import Invest from '../components/Invest';
 import MyGold from '../components/MyGold';
 import { GoldMarket, TradeButton } from '../components/Market';
@@ -82,16 +82,13 @@ function Security() {
 
 function CustomerHome({ userId }: { userId: string }) {
   const [profile, setProfile] = useState<{ full_name: string; account_status: string } | null>();
-  const [staff, setStaff] = useState(false);
   useEffect(() => {
     void supabase!.from('profiles').select('full_name,account_status').eq('id', userId).maybeSingle().then(({ data }) => setProfile(data));
-    void supabase!.from('user_roles').select('role').eq('user_id', userId).then(({ data }) => setStaff(!!data?.length));
   }, [userId]);
   return (
     <Page title="Dashboard" eyebrow={profile ? `Welcome, ${profile.full_name || 'customer'}` : 'Your account'}>
       {profile === null && <p className="error">Your profile could not be loaded. Please contact support.</p>}
       {profile && profile.account_status !== 'active' && <div className="draft">Your account is restricted.</div>}
-      {staff && <p><Link className="btn ghost small" to="/master-admin">Open Master Admin</Link></p>}
       <div className="row">{(['Buy', 'Sell', 'Deposit', 'Withdraw'] as const).map((k) => <TradeButton key={k} kind={k} ghost={k !== 'Buy'} />)}<Link className="btn ghost small" to="/contact">Support</Link></div>
       <MyGold userId={userId} />
       <GoldMarket />
@@ -121,6 +118,7 @@ const modules: Module[] = [
   { name: 'Customer Management', roles: all, table: 'profiles', columns: 'created_at,full_name,account_status' },
   { name: 'Staking Plans', roles: ['super_admin', 'finance_admin'], table: 'staking_plans', columns: 'created_at,name,lock_days,enabled' },
   { name: 'Staking Positions', roles: ['super_admin', 'finance_admin'], table: 'staking_positions', columns: 'created_at,user_id,buy_order_id,grams,stake_price_aed_per_gram,matures_at,status' },
+  { name: 'Fees & Deductions', roles: ['super_admin', 'finance_admin'] },
   { name: 'KYC Management', roles: kyc, table: 'kyc_records', columns: 'created_at,user_id,status,provider' },
   { name: 'Support Tickets', roles: sup, table: 'support_tickets', columns: 'created_at,subject,message,status' },
   { name: 'Staff & Permissions', roles: sa, table: 'user_roles', columns: 'created_at,user_id,role' },
@@ -143,15 +141,16 @@ const modules: Module[] = [
 function AdminHome({ userId }: { userId: string }) {
   const [roles, setRoles] = useState<StaffRole[]>();
   const [aal2, setAal2] = useState(false);
+  const { session } = useAuth();
   const [active, setActive] = useState(modules[0].name);
   const [customers, setCustomers] = useState<number>();
   useEffect(() => {
     void supabase!.from('user_roles').select('role').eq('user_id', userId).then(({ data }) => setRoles((data ?? []).map((r) => r.role as StaffRole)));
     void supabase!.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => setAal2(data?.currentLevel === 'aal2'));
-  }, [userId]);
+  }, [userId, session?.access_token]);
   useEffect(() => { if (aal2 && roles?.length) void supabase!.from('profiles').select('id', { count: 'exact', head: true }).then(({ count }) => setCustomers(count ?? undefined)); }, [aal2, roles]);
   if (!roles) return <Page title="Master Admin"><p>Checking permissions…</p></Page>;
-  if (!roles.length) return <Page title="Access denied" lead="Your account does not have a staff role."><Link className="btn" to="/dashboard">Back to dashboard</Link></Page>;
+  if (!roles.length) return <Page title="Access denied" lead="Your account does not have a staff role."><button className="btn" onClick={() => void supabase!.auth.signOut()}>Sign in with another account</button></Page>;
   if (!aal2) return <Page title="Master Admin" lead="Staff access requires two-step verification. Set it up below."><Security /></Page>;
   const visible = modules.filter((m) => m.roles.some((r) => roles.includes(r)));
   const mod = visible.find((m) => m.name === active) ?? visible[0];
@@ -163,6 +162,7 @@ function AdminHome({ userId }: { userId: string }) {
       <div className="admin">
         <div className="side">{visible.map((m) => <button key={m.name} className={m.name === mod.name ? 'on' : ''} onClick={() => setActive(m.name)}>{m.name}</button>)}</div>
         <div>{mod.name === 'Staking Plans' ? <StakingPlans />
+          : mod.name === 'Fees & Deductions' ? <Fees />
           : mod.name === 'Customer Management' ? <Customers roles={roles} me={userId} />
           : mod.name === 'Support Tickets' ? <Tickets />
           : mod.name === 'Staff & Permissions' ? <Staff me={userId} />
@@ -173,4 +173,8 @@ function AdminHome({ userId }: { userId: string }) {
     </Page>
   );
 }
-export const Admin = () => <Guard title="Master Admin">{(id) => <AdminHome userId={id} />}</Guard>;
+/** Rendered by AdminShell only after sign-in; the database enforces every permission. */
+export function Admin() {
+  const { session } = useAuth();
+  return session ? <AdminHome userId={session.user.id} /> : null;
+}

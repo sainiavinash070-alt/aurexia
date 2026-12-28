@@ -67,6 +67,40 @@ export function StakingPlans() {
   );
 }
 
+const feeKinds = [['buy', 'Buying'], ['sell', 'Selling'], ['withdraw', 'Withdrawal']] as const;
+const blankFees = { spread_pct: '', fee_pct: '', fee_aed: '', tax_pct: '', tax_on: '' };
+function FeeForm({ kind, label, row, reload }: { kind: string; label: string; row?: Row; reload: () => void }) {
+  const [f, setF] = useState(blankFees);
+  useEffect(() => { setF(row ? { spread_pct: String(row.spread_pct), fee_pct: String(row.fee_pct), fee_aed: String(row.fee_aed), tax_pct: String(row.tax_pct), tax_on: row.tax_on } : blankFees); }, [row]);
+  const { run, busy, note } = useAction(reload);
+  const field = (k: keyof typeof blankFees, text: string) => <label>{text}<input type="number" min="0" step="any" required value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>;
+  return (
+    <form className="form fee" onSubmit={(e) => { e.preventDefault(); void run('admin_save_fees', { p_kind: kind, p_spread: kind === 'withdraw' ? 0 : Number(f.spread_pct), p_fee_pct: Number(f.fee_pct), p_fee_aed: Number(f.fee_aed), p_tax_pct: Number(f.tax_pct), p_tax_on: f.tax_on }); }}>
+      <h4>{label} · {row ? 'published' : 'not set'}</h4>
+      {kind !== 'withdraw' && field('spread_pct', kind === 'buy' ? 'Spread added to market price (%)' : 'Spread taken off market price (%)')}
+      {field('fee_pct', 'Fee (%)')}
+      {field('fee_aed', 'Fixed fee (AED)')}
+      {field('tax_pct', 'Tax (%)')}
+      <label>Tax is charged on<select required value={f.tax_on} onChange={(e) => setF({ ...f, tax_on: e.target.value })}><option value="">Choose…</option><option value="charges">The fees only</option><option value="value">{kind === 'withdraw' ? 'The whole amount' : 'Gold value and fees'}</option></select></label>
+      <button className="btn small" disabled={busy}>Save {label.toLowerCase()} fees</button> {row && <button type="button" className="btn ghost small" disabled={busy} onClick={() => void run('admin_clear_fees', { p_kind: kind })}>Remove</button>}
+      {note}
+    </form>
+  );
+}
+export function Fees() {
+  const [rows, setRows] = useState<Row[]>();
+  const [error, setError] = useState('');
+  const load = useCallback(() => { void supabase!.from('fee_schedules').select('kind,spread_pct,fee_pct,fee_aed,tax_pct,tax_on').then(({ data, error }) => { setRows(data ?? []); setError(error ? 'This is not available yet. The latest database update needs to be applied.' : ''); }); }, []);
+  useEffect(load, [load]);
+  return (
+    <section className="card">
+      <h3>Fees &amp; Deductions</h3>
+      <p className="muted">Nothing is set until you save it. Enter 0 where there is no charge. Saved rates are shown to visitors in the price popups. Every change is recorded in the audit log.</p>
+      {error ? <p className="error">{error}</p> : !rows ? <p className="muted">Loading…</p> : <div className="pair">{feeKinds.map(([kind, label]) => <FeeForm key={kind} kind={kind} label={label} row={rows.find((r) => r.kind === kind)} reload={load} />)}</div>}
+    </section>
+  );
+}
+
 export function Customers({ roles, me }: { roles: StaffRole[]; me: string }) {
   const { rows, error, load } = useList('profiles', 'id,created_at,full_name,account_status');
   const { run, busy, note } = useAction(load);

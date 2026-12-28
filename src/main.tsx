@@ -15,14 +15,14 @@ import * as A from './pages/Auth';
 import { AuthProvider } from './lib/auth';
 
 const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
-const Admin = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Admin })));
+const AdminShell = lazy(() => import('./pages/AdminShell'));
 // Keep in step with scripts/routes.mjs
 const routes: [string, React.ComponentType][] = [
   ['about', Info.About], ['token', Info.Token], ['tokenization', Info.Tokenization], ['vault', Info.Vault], ['reserves', Info.Reserves], ['price', Info.Price],
   ['staking', Info.Staking], ['buy', Info.Buy], ['sell', Info.Sell], ['wallet', Info.Wallet], ['portfolio', Info.Portfolio], ['explorer', Info.Explorer],
   ['security', Info.Security], ['compliance', Info.Compliance], ['faq', Info.Faq], ['contact', A.Contact], ['login', A.Login], ['register', A.Register],
   ['forgot-password', A.Forgot], ['reset-password', A.Reset], ['privacy', Legal.Privacy], ['terms', Legal.Terms], ['risk', Legal.Risk],
-  ['dashboard', Dashboard], ['master-admin', Admin],
+  ['dashboard', Dashboard],
 ];
 
 createRoot(document.getElementById('root')!).render(
@@ -32,6 +32,7 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Suspense fallback={<p className="wrap body">Loading…</p>}>
             <Routes>
+              <Route path="master-admin" element={<AdminShell />} />
               <Route element={<Layout />}>
                 <Route index element={<Home />} />
                 {routes.map(([path, C]) => <Route key={path} path={path} element={<C />} />)}

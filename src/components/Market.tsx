@@ -3,6 +3,7 @@ import { AED_PER_USD, aed, useGoldPrice, useHistory, type Point } from '../lib/p
 import { useAuth } from '../lib/auth';
 import { usePortfolio } from '../lib/holdings';
 import { supabase } from '../lib/supabase';
+import Quote from './Quote';
 
 export function Chart({ points, format, time }: { points: Point[]; format: (v: number) => string; time: (t: number) => string }) {
   const [hover, setHover] = useState<number>();
@@ -110,8 +111,10 @@ function TradeForm({ kind, holdingId }: { kind: Kind; holdingId?: string }) {
       {kind === 'Stake' ? <StakeChoice holdingId={holdingId} /> : (
         <>
           <label>{inGrams ? 'Gold (grams)' : 'Amount (AED)'}<input type="number" min="0" step="any" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></label>
-          <p className="quote">{!price ? 'No estimate without a live price.' : !n ? 'Enter an amount to see the estimate.' : inGrams ? <>{n} g ≈ <strong>{aed(n * price)}</strong></> : <>{aed(n)} ≈ <strong>{(n / price).toFixed(4)} g</strong> of gold</>}</p>
-          <p className="muted fine">Estimate before fees.{kind === 'Buy' && ' The live price at the moment of purchase is recorded with your gold.'}</p>
+          {kind === 'Deposit'
+            ? <p className="quote">{!n ? 'Enter an amount.' : price ? <>{aed(n)} ≈ <strong>{(n / price).toFixed(4)} g</strong> of gold at the market price</> : 'No estimate without a live price.'}</p>
+            : <Quote kind={kind} amount={n} price={price} />}
+          <p className="muted fine">Estimate only.{kind === 'Buy' && ' The live price at the moment of purchase is recorded with your gold.'}</p>
         </>
       )}
       <p className="draft">{kind} is not available yet. Nothing is charged or saved. Please do not send money to anyone for AUREXIA.</p>

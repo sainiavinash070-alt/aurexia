@@ -64,6 +64,22 @@ function MfaChallenge() {
     </AuthForm>
   );
 }
+export function AdminLogin() {
+  const { session, needsMfa, refresh } = useAuth();
+  if (!supabase) return <Page title="Admin sign in" lead="Sign-in is not available right now." />;
+  if (session && needsMfa) return <MfaChallenge />;
+  return (
+    <AuthForm title="Admin sign in" submit="Sign in" footer={<p className="muted">Staff accounts only.</p>}
+      onSubmit={async (f) => {
+        const { error } = await supabase!.auth.signInWithPassword({ email: f.email, password: f.password });
+        if (error) return { error: error.message };
+        await refresh();
+      }}>
+      <Field label="Email" name="email" type="email" autoComplete="email" />
+      <Field label="Password" name="password" type="password" autoComplete="current-password" />
+    </AuthForm>
+  );
+}
 export function Register() {
   const nav = useNavigate();
   return (
