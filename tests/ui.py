@@ -1,0 +1,53 @@
+"""Browser check of sign-up, login, dashboard and admin gating against a STUB Supabase (not a real project).
+Build with VITE_SUPABASE_URL=https://stub.supabase.co VITE_SUPABASE_ANON_KEY=stub, serve at /aurexia/, then run."""
+import base64, json, sys, time
+from playwright.sync_api import sync_playwright
+BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:4174/aurexia/'
+state = {'aal': 'aal1', 'roles': [], 'factor': False}
+def b64(d): return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip('=')
+def user():
+    f = [{'id': 'f1', 'factor_type': 'totp', 'status': 'verified'}] if state['factor'] else []
+    return {'id': 'u1', 'aud': 'authenticated', 'email': 't@example.test', 'factors': f, 'user_metadata': {}, 'app_metadata': {}}
+def session():
+    exp = int(time.time()) + 3600
+    return {'access_token': f"{b64({'alg':'HS256','typ':'JWT'})}.{b64({'sub':'u1','exp':exp,'aal':state['aal']})}.c2ln", 'refresh_token': 'r', 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': exp, 'user': user()}
+def handle(route):
+    req, url = route.request, route.request.url
+    h = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range'}
+    def send(body, status=200, extra={}): route.fulfill(status=status, headers={**h, **extra}, content_type='application/json', body=json.dumps(body))
+    if req.method == 'OPTIONS': return send({})
+    if '/auth/v1/signup' in url: return send(user())
+    if '/auth/v1/token' in url:
+        if req.post_data_json.get('password') != 'correct-password': return send({'code': 'invalid_credentials', 'msg': 'Invalid login credentials'}, 400)
+        return send(session())
+    if '/auth/v1/user' in url: return send(user())
+    if '/verify' in url: state['aal'] = 'aal2'; return send(session())
+    if '/challenge' in url: return send({'id': 'c1', 'type': 'totp', 'expires_at': int(time.time()) + 300})
+    if '/rest/v1/user_roles' in url: return send([{'role': r, 'user_id': 'u1', 'created_at': 'x'} for r in state['roles']])
+    if '/rest/v1/profiles' in url and 'full_name' in url and 'created_at' not in url: return send([{'full_name': 'Stub User', 'account_status': 'active'}])
+    if '/rest/v1/' in url: return send([], extra={'content-range': '0-0/0'})
+    return send({})
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.route('https://stub.supabase.co/**', handle)
+    def ok(name, text):
+        pg.get_by_text(text, exact=False).first.wait_for(timeout=6000); print('PASS', name, flush=True)
+    def go(r): pg.goto(BASE + r + '/')
+    def fill(**kw):
+        for k, v in kw.items(): pg.fill(f'[name={k}]', v)
+    go('dashboard'); ok('signed-out visitor is sent to login', 'Forgot password?')
+    go('register'); fill(full_name='Stub User', email='t@example.test', password='correct-password'); pg.check('input[type=checkbox]'); pg.click('button[type=submit]'); ok('sign-up asks for email verification', 'Check your email')
+    go('forgot-password'); fill(email='t@example.test'); pg.click('button[type=submit]'); ok('password reset request', 'a reset link has been sent')
+    go('login'); fill(email='t@example.test', password='wrong-password'); pg.click('button[type=submit]'); ok('wrong password is refused', 'Invalid login credentials')
+    fill(password='correct-password'); pg.click('button[type=submit]'); ok('login opens dashboard', 'Welcome, Stub User'); ok('empty data shows no records', 'No records.')
+    assert pg.get_by_role('button', name='Buy Gold').is_disabled(); print('PASS money actions disabled')
+    go('master-admin'); ok('customer is refused admin', 'Access denied')
+    state['roles'] = ['customer_support']; pg.reload(); ok('staff without second factor is stopped', 'requires two-step verification')
+    state['factor'] = True; pg.evaluate('localStorage.clear()'); go('login'); fill(email='t@example.test', password='correct-password'); pg.click('button[type=submit]'); ok('enrolled user must enter code', '6-digit code from your authenticator')
+    fill(code='123456'); pg.click('button[type=submit]'); ok('code accepted', 'Welcome, Stub User')
+    go('master-admin'); ok('staff sees admin', 'Registered accounts')
+    assert pg.get_by_role('button', name='Support Tickets').count() == 1 and pg.get_by_role('button', name='Audit Logs').count() == 0; print('PASS menu limited by role')
+    pg.screenshot(path='/tmp/shots/admin.png')
+    assert not errs, errs
+    b.close()

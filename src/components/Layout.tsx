@@ -1,0 +1,42 @@
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useAuth } from '../lib/auth';
+
+const main: [string, string][] = [['/about', 'About'], ['/token', 'AURG Token'], ['/tokenization', 'Tokenization'], ['/vault', 'Gold Vault'], ['/security', 'Security'], ['/faq', 'FAQ']];
+const groups: [string, [string, string][]][] = [
+  ['Company', [['/about', 'About AUREXIA'], ['/contact', 'Contact'], ['/faq', 'FAQ'], ['/security', 'Security'], ['/compliance', 'Compliance']]],
+  ['Gold', [['/token', 'AURG Gold Token'], ['/tokenization', 'Tokenization'], ['/vault', 'Gold Vault'], ['/reserves', 'Gold Reserves'], ['/price', 'Gold Price']]],
+  ['Platform', [['/buy', 'Buy Gold'], ['/sell', 'Sell Gold'], ['/staking', 'Gold Staking'], ['/wallet', 'Global Wallet'], ['/portfolio', 'Portfolio'], ['/explorer', 'Token Explorer']]],
+  ['Legal', [['/privacy', 'Privacy Policy'], ['/terms', 'Terms'], ['/risk', 'Risk Disclosure']]],
+];
+
+export default function Layout() {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const { session } = useAuth();
+  useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
+  return (
+    <>
+      <div className="notice">In development — AURG is not on sale, and no gold backing, licence or investment offer exists today.</div>
+      <nav className="nav">
+        <div className="wrap nav-in">
+          <Link to="/" className="logo"><span>A</span>AUREXIA</Link>
+          <button className="burger" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}>{open ? '✕' : '☰'}</button>
+          <div className={`links ${open ? 'open' : ''}`}>
+            {main.map(([to, l]) => <NavLink key={to} to={to}>{l}</NavLink>)}
+            {open && groups.flatMap((g) => g[1]).filter(([to]) => !main.some((m) => m[0] === to)).map(([to, l]) => <NavLink key={to} to={to} className="mobile-only">{l}</NavLink>)}
+            {session ? <Link to="/dashboard" className="btn small">Dashboard</Link> : <><NavLink to="/login">Login</NavLink><Link to="/register" className="btn small">Register</Link></>}
+          </div>
+        </div>
+      </nav>
+      <main><Outlet /></main>
+      <footer>
+        <div className="wrap foot">
+          <div><p className="logo"><span>A</span>AUREXIA</p><p>The Future of Digital Gold &amp; Wealth.</p><p className="muted">Proposed primary market: Dubai, UAE. Other countries only where regulators approve.</p></div>
+          {groups.map(([h, ls]) => <div key={h}><h4>{h}</h4>{ls.map(([to, l]) => <Link key={to} to={to}>{l}</Link>)}</div>)}
+        </div>
+        <p className="wrap muted fine">Website imagery and the 3D coin are illustrations. They do not show real AUREXIA gold, vaults or premises. © AUREXIA.</p>
+      </footer>
+    </>
+  );
+}
